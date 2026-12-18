@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"text/tabwriter"
+	"time"
 
 	"ai-factory/internal/workflow"
 	"ai-factory/internal/worktree"
@@ -63,4 +64,12 @@ func taskProgress(items []*workflow.Record) map[string]counts {
 		progressByID[id] = c
 	}
 	return progressByID
+}
+
+type Snapshot struct {
+	LegacyTimes     map[*workflow.Record]time.Time
+	Base, Ref       string
+	Trees           []worktree.Tree
+	Items, Filtered []*workflow.Record
+	IncludeMerged   bool
 }

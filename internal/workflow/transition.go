@@ -1,6 +1,9 @@
 package workflow
 
-import "fmt"
+import (
+	"fmt"
+	"time"
+)
 
 type TestEvidence struct{ Outcome, Fingerprint string }
 
@@ -40,11 +43,12 @@ func (d *Record) CanFinish(stamp string) error {
 	return nil
 }
 
-func (d *Record) Finish(stamp string) error {
+func (d *Record) Finish(stamp string, at time.Time) error {
 	if err := d.CanFinish(stamp); err != nil {
 		return err
 	}
 	d.Status = Done
+	d.Extra["CompletedAt"] = at.UTC().Format(time.RFC3339Nano)
 	return nil
 }
 
@@ -192,8 +196,18 @@ func reopenTasks(d *Record, tasks []*Record) []*Record {
 		delete(t.Extra, "Unit")
 		delete(t.Extra, "UnitCoverage")
 		delete(t.Extra, "Tested")
+		delete(t.Extra, "CompletedAt")
 		changed = append(changed, t)
 		queue = append(queue, dependents[t.ID]...)
 	}
 	return changed
+}
+
+// CompletedAt returns zero for tasks finished before completion times were recorded.
+func (d *Record) CompletedAt() time.Time {
+	if t, ok := d.Extra["CompletedAt"].(time.Time); ok {
+		return t
+	}
+	t, _ := time.Parse(time.RFC3339Nano, d.Metadata("CompletedAt"))
+	return t
 }

@@ -99,6 +99,7 @@ const help = `aif — repository workflows for AI-assisted development
   decision add ID NAME | adr add ID NAME | approve ID --by NAME --ref URL
   list [--kind task] [--status TODO] [--ready] [--all-worktrees]
   status [ID] [--current] [--include-merged] | context ID | validate
+      Terminal status refreshes every 5s until Ctrl+C. Redirect or use --json for one snapshot.
   start ID [--worktree] | test unit|integration ID | finish TASK | close ID | reopen ID --reason TEXT
   check [--component NAME] [--rule NAME] [--all] [--list] [--explain]
       Runs all bound Go and command rules. --all includes skill reviews.
@@ -215,11 +216,7 @@ func (app *App) recoverProject() {
 }
 
 func (app *App) dispatch(cmd string, a []string) {
-	var e error
-	headersOnly := app.headersOnly(cmd)
-	app.docs, e = documents.Load(".", headersOnly)
-	check(e)
-	check(app.docs.Validate())
+	app.loadRecords(cmd)
 	if cmd == "start" && app.opt["worktree"] != "" {
 		app.startWorktree(a[1])
 		return
@@ -292,4 +289,12 @@ func (app *App) runProject(cmd string, a []string) {
 
 func (app *App) headersOnly(cmd string) bool {
 	return cmd == "context" || cmd == "list" && app.opt["all-worktrees"] == "" || cmd == "status" && app.opt["current"] != ""
+}
+
+func (app *App) loadRecords(cmd string) {
+	var e error
+	headersOnly := app.headersOnly(cmd)
+	app.docs, e = documents.Load(".", headersOnly)
+	check(e)
+	check(app.docs.Validate())
 }

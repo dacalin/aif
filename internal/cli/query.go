@@ -1,12 +1,16 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 
+	"ai-factory/internal/documents"
 	gitclient "ai-factory/internal/git"
 	reporting "ai-factory/internal/output"
 	"ai-factory/internal/worktree"
+
+	"golang.org/x/term"
 )
 
 type tree = worktree.Tree
@@ -24,6 +28,42 @@ func (app *App) query(cmd, id string) {
 		app.showContext(id)
 		return
 	}
+	view := app.snapshot(cmd, id)
+	jsonMode := app.opt["json"] != ""
+	if liveStatus(cmd, jsonMode, term.IsTerminal(int(os.Stdout.Fd())), os.Getenv("TERM")) {
+		if restore, ok := enableTerminal(); ok {
+			defer restore()
+			check(app.watchStatus(id, view))
+			return
+		}
+	}
+	if jsonMode {
+		output(map[string]any{"version": 1, "base": view.Base, "commit": view.Ref, "worktrees": view.Trees, "items": view.Filtered})
+		return
+	}
+	reporting.Dashboard(os.Stdout, view.Trees, view.Base, view.Ref, view.IncludeMerged, view.Items, view.Filtered)
+}
+
+// Reload into a fresh invocation so failed reads cannot change the last good view.
+func (app App) refreshStatus(id string) (view reporting.Snapshot, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			p, ok := r.(problem)
+			if !ok {
+				panic(r)
+			}
+			err = fmt.Errorf("%s", p)
+		}
+	}()
+	if exists(documents.Journal) {
+		return view, fmt.Errorf("workflow update pending")
+	}
+	app.loadConfig()
+	app.loadRecords("status")
+	return app.snapshot("status", id), nil
+}
+
+func (app *App) snapshot(cmd, id string) reporting.Snapshot {
 	base := app.base()
 	var ws []tree
 	var ref string
@@ -46,11 +86,7 @@ func (app *App) query(cmd, id string) {
 			filtered = append(filtered, d)
 		}
 	}
-	if app.opt["json"] != "" {
-		output(map[string]any{"version": 1, "base": base, "commit": ref, "worktrees": ws, "items": filtered})
-		return
-	}
-	reporting.Dashboard(os.Stdout, ws, base, ref, app.opt["include-merged"] != "", items, filtered)
+	return reporting.Snapshot{Base: base, Ref: ref, Trees: ws, Items: items, Filtered: filtered, IncludeMerged: app.opt["include-merged"] != ""}
 }
 
 func (app *App) showContext(id string) {

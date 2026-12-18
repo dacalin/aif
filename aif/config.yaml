@@ -1,6 +1,6 @@
 version: 1
 git:
-  base: ""
+  base: origin/main
 parallelism: 2
 global: [format, vet, architecture, contracts, policy-tests, cyclomatic-complexity]
 rules:

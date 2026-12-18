@@ -25,3 +25,9 @@ The Go toolchain owns build invalidation. An invocation shares one fingerprint a
 ## Worktree view
 
 Git provides committed records through one tree listing and a batch of blob reads for each distinct base. The dashboard reuses these records per query, resolves local edits by ID and shows competing versions explicitly. Status queries tolerate missing bases and show unknown ancestry. Event checks stop if the configured comparison cannot be computed in a Git repository.
+
+## Live status
+
+Interactive status owns a foreground timer for the lifetime of the command. The CLI reloads configuration, records and worktree comparisons on each tick. Reads run sequentially without taking the workflow writer lock. A failed refresh leaves the previous snapshot visible with its timestamp and a warning.
+
+Workflow and worktree code identify the reasons for attention. The output package orders and styles rows for the current terminal size. List, JSON and redirected status queries still produce a single snapshot.

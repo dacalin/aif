@@ -229,6 +229,16 @@ aif status --current
 aif list --all-worktrees --component orders --json
 ```
 
+In an interactive terminal, `aif status` refreshes every five seconds. Press **Ctrl+C** to return to the shell. The header shows overall task progress and the number of alerts. **Open tasks** lists unfinished tasks first, with alerts at the top. **Done tasks** shows up to ten matching tasks, newest completion first. Each table shows its last successful refresh time in local time. Approval, worktree and other non-task alerts appear above the tables.
+
+`aif finish` records a UTC `CompletedAt` timestamp. Reopening a task clears it for that task and its reopened dependents. For older tasks, status estimates completion order from file modification times when available. Ties use task ID. If a refresh fails, the last view stays visible with a stale warning until a read succeeds.
+
+- **Yellow** marks failed unit or integration tests.
+- **Red** marks pending or stale ADR approvals, tasks blocked on those approvals, conflicting or deleted records, inaccessible worktrees and unknown ancestry. Red takes priority over yellow.
+- Ordinary dependency waits and local edits keep the default background. Set `NO_COLOR=1` for text labels without colored backgrounds.
+
+If the screen is too small, use `aif status ID` to focus on one item or `aif list --all-worktrees` to see the full list. For a single snapshot, use `aif status --json` or redirect output with `aif status > status.txt`. Piped output, dumb terminals and `aif list` also return immediately.
+
 Worktree creation uses the committed base, creates a sibling checkout and prints its path. Open the agent there to implement the work. The dashboard compares each local checkout to its merge base and shows divergent records as conflicts. Clean integrated checkouts are hidden in the terminal. Inspect unconfirmed branches manually, especially after squash merges. Remove a linked checkout with `git worktree remove PATH` only after verifying integration and checking for local changes.
 
 ## Skill templates

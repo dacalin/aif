@@ -40,3 +40,12 @@ func List() ([]Tree, error) {
 	}
 	return list, nil
 }
+
+func (w Tree) NeedsAttention() bool {
+	return w.State == "inaccessible" || w.State == "unknown ancestry"
+}
+
+// IsConflictNote identifies worktree problems among normal dependency notes.
+func IsConflictNote(note string) bool {
+	return note == "CONFLICT" || strings.HasPrefix(note, "deleted in ")
+}

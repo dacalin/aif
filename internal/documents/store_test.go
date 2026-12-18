@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"ai-factory/internal/workflow"
 )
@@ -95,5 +96,24 @@ func TestRecoverArchive(t *testing.T) {
 	}
 	if _, e = os.Stat(filepath.Join(dst, "plan.md")); e != nil {
 		t.Fatal(e)
+	}
+}
+
+func TestCompletionTime(t *testing.T) {
+	d := &workflow.Record{ID: "F-example-123/T-001", Kind: workflow.Task, Status: workflow.UnitTesting, Name: "Example", Extra: map[string]any{"Unit": "passed", "Tested": "abc"}}
+	now := time.Unix(123, 456)
+	if d.Finish("wrong", now) == nil || !d.CompletedAt().IsZero() {
+		t.Fatal("failed finish stamped task")
+	}
+	if err := d.Finish("abc", now); err != nil {
+		t.Fatal(err)
+	}
+	b, err := Encode(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := Parse("task.md", b)
+	if err != nil || !got.CompletedAt().Equal(now) {
+		t.Fatalf("%v %v", got, err)
 	}
 }

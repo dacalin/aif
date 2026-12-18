@@ -426,3 +426,24 @@ rules:
 	p.edit("aif/config.yaml", "--max=12", "--max=13")
 	p.cli("check", "--rule", "cyclomatic-complexity")
 }
+
+func TestStatusSnapshots(t *testing.T) {
+	p := fixture(t)
+	id := strings.Fields(p.cli("new", "feature", "snapshot"))[0]
+	for _, cmd := range []string{"list", "status"} {
+		text := p.cli(cmd, "--current", id)
+		if !strings.Contains(text, id) || strings.Contains(text, "\x1b") {
+			t.Fatalf("%s: %q", cmd, text)
+		}
+		var report struct {
+			Version int
+			Items   []Doc
+		}
+		data := p.cli(cmd, "--json", "--current", id)
+		if err := json.Unmarshal([]byte(data), &report); err != nil || report.Version != 1 || len(report.Items) != 1 || report.Items[0].ID != id {
+			t.Fatalf("%s: %v %q", cmd, err, data)
+		}
+	}
+	p.put("aif/config.yaml", "invalid")
+	p.reject("unmarshal", "status", "--current")
+}

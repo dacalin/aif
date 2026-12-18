@@ -293,7 +293,7 @@ func (app *App) transition(cmd, arg string, d, p *Doc) {
 	case "finish":
 		check(d.CanFinish(snapshot()))
 		app.runChecks("task_finish", id)
-		check(d.Finish(snapshot()))
+		check(d.Finish(snapshot(), time.Now()))
 	case "close":
 		app.closeItem(d, p)
 		return

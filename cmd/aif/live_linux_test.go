@@ -1,0 +1,101 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"golang.org/x/sys/unix"
+)
+
+// Give the real CLI a terminal on stdout while keeping the test runner's
+// standard streams untouched.
+func dashboardPTY(t *testing.T) (*os.File, *os.File) {
+	t.Helper()
+	master, err := os.OpenFile("/dev/ptmx", os.O_RDWR|unix.O_NOCTTY, 0)
+	if err != nil {
+		t.Skipf("no pseudo-terminal available: %v", err)
+	}
+	t.Cleanup(func() { master.Close() })
+	fd := int(master.Fd())
+	check(unix.IoctlSetPointerInt(fd, unix.TIOCSPTLCK, 0))
+	n, err := unix.IoctlGetInt(fd, unix.TIOCGPTN)
+	check(err)
+	slave, err := os.OpenFile(fmt.Sprintf("/dev/pts/%d", n), os.O_RDWR|unix.O_NOCTTY, 0)
+	check(err)
+	t.Cleanup(func() { slave.Close() })
+	check(unix.IoctlSetWinsize(fd, unix.TIOCSWINSZ, &unix.Winsize{Row: 24, Col: 140}))
+	return master, slave
+}
+
+func TestLiveStatus(t *testing.T) {
+	p := fixture(t)
+	id := strings.Fields(p.cli("new", "feature", "live"))[0]
+	p.cli("task", "add", id, "observe")
+	p.cli("start", id)
+	p.edit("aif/config.yaml", "unit: [git, status, --short]", "unit: [git, invalid-command]")
+	p.reject("exit status", "test", "unit", id+"/T-001")
+	master, slave := dashboardPTY(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestEntry$", "aif", "status", "--current", id)
+	cmd.Dir = p.dir
+	cmd.Env = append(os.Environ(), "AIF_TEST_CHILD=yes", "TERM=xterm", "NO_COLOR=")
+	cmd.Stdout = slave
+	cmd.Stderr = os.Stderr
+	check(cmd.Start())
+	slave.Close()
+	defer func() {
+		if cmd.ProcessState == nil {
+			cancel()
+			cmd.Wait()
+		}
+	}()
+	reader := bufio.NewReader(master)
+	readUntil := func(end string) string {
+		var frame strings.Builder
+		for !strings.HasSuffix(frame.String(), end) {
+			b, err := reader.ReadByte()
+			if err != nil {
+				t.Fatalf("reading terminal: %v %q", err, frame.String())
+			}
+			frame.WriteByte(b)
+		}
+		return frame.String()
+	}
+	first := readUntil("\x1b[J")
+	blank := strings.Repeat(" ", 139) + "\x1b[K"
+	if strings.Count(first, blank) != 4 {
+		t.Fatalf("expected four blank lines in full-height dashboard: %q", first)
+	}
+	open, done, ok := strings.Cut(first, "Done tasks")
+	if !ok || !strings.Contains(open, "Open tasks (1)") || !strings.Contains(open, "T-001") || strings.Contains(done, "T-001") || strings.Count(first, "Last updated at") != 2 {
+		t.Fatal(first)
+	}
+	if !strings.Contains(first, "\x1b[30;43m") || !strings.Contains(first, "Unit tests failed") {
+		t.Fatal(first)
+	}
+	p.edit("aif/config.yaml", "unit: [git, invalid-command]", "unit: [git, status, --short]")
+	p.cli("test", "unit", id+"/T-001")
+	p.cli("finish", id+"/T-001")
+	second := readUntil("\x1b[J")
+	open, done, ok = strings.Cut(second, "Done tasks")
+	if !ok || !strings.Contains(open, "Open tasks (0)") || strings.Contains(open, "T-001") || !strings.Contains(done, "T-001") || strings.Count(second, "Last updated at") != 2 {
+		t.Fatal(second)
+	}
+	if strings.Contains(second, "\x1b[30;43m") || !strings.Contains(second, "1/1") {
+		t.Fatal(second)
+	}
+	check(cmd.Process.Signal(os.Interrupt))
+	readUntil("\x1b[?25h\x1b[?1049l")
+	check(cmd.Wait())
+	if exists(filepath.Join(p.dir, "aif", ".lock")) {
+		t.Fatal("left project locked")
+	}
+}
