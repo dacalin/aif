@@ -1,0 +1,56 @@
+version: 1
+git:
+  base: ""
+parallelism: 2
+global: [format, vet, architecture, contracts, policy-tests, cyclomatic-complexity]
+rules:
+  cyclomatic-complexity:
+    type: command
+    argv:
+      - go
+      - run
+      - ./aif/rules/cyclomatic-complexity/main.go
+      - --max=12
+    required: true
+    events: [task_finish, pre_commit, ci, before_close]
+  format:
+    type: command
+    argv: [gofmt, -l, cmd, internal, skills, templates, examples, aif/rules]
+    expectEmptyStdout: true
+    required: true
+    events: [task_finish, pre_commit, ci]
+  vet:
+    type: command
+    argv: [go, vet, -buildvcs=false, ./...]
+    timeout: 2m
+    required: true
+    events: [task_finish, pre_commit, ci]
+  contracts:
+    type: command
+    argv: [go, test, -buildvcs=false, ./templates, ./internal/documents, ./cmd/aif, -run, 'Test(SkillsUpgrade|LegacyHeaders|Scaffolding|DocumentationChecklist|CheckJSON)']
+    required: true
+    events: [task_finish, pre_commit, ci]
+  policy-tests:
+    type: command
+    argv: [go, -C, aif/rules, test, -buildvcs=false, ./...]
+    required: true
+    events: [task_finish, ci]
+  architecture:
+    type: go
+    package: ./aif/rules/architecture
+    timeout: 2m
+    required: true
+    events: [task_finish, pre_commit, ci, before_close]
+components:
+  workflow:
+    paths: [internal/workflow/**, internal/coverage/**, internal/decisions/**, internal/documents/**, templates/**]
+    rules: [architecture, contracts]
+  rules:
+    paths: [internal/rules/**, internal/config/**, aif/rules/**]
+    rules: [architecture, policy-tests]
+  cli:
+    paths: [cmd/**, internal/cli/**, internal/output/**, internal/git/**, internal/worktree/**, skills/**]
+    rules: [architecture, contracts]
+tests:
+  unit: [go, test, -buildvcs=false, ./templates/..., ./internal/..., ./examples/...]
+  integration: [go, test, -buildvcs=false, -count=1, ./cmd/aif]

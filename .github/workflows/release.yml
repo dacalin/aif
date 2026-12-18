@@ -1,0 +1,77 @@
+name: Release binaries
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: make test check
+      - run: make test-install
+        env:
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}
+      - run: cd dist && sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aif
+          path: dist/
+          if-no-files-found: error
+  smoke:
+    needs: build
+    strategy:
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: aif
+          path: dist
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22.x'
+          cache: false
+      - if: runner.os == 'macOS'
+        run: |
+          export AIF_INSTALL_DIR="$RUNNER_TEMP/aif-bin"
+          sh dist/install.sh
+          "$AIF_INSTALL_DIR/aif" --version
+          "$AIF_INSTALL_DIR/aif" init --agent none
+          "$AIF_INSTALL_DIR/aif" validate
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:AIF_INSTALL_DIR = Join-Path $env:RUNNER_TEMP 'aif-bin'
+          ./dist/install.ps1
+          $exe = Join-Path $env:AIF_INSTALL_DIR 'aif.exe'
+          & $exe --version
+          if ($LASTEXITCODE) { exit 1 }
+          & $exe init --agent none
+          if ($LASTEXITCODE) { exit 1 }
+          & $exe validate
+  draft:
+    if: github.ref_type == 'tag'
+    needs: smoke
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: aif
+          path: dist
+      - name: Prepare release for review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" --verify-tag --draft --generate-notes dist/*

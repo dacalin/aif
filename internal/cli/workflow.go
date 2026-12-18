@@ -1,0 +1,336 @@
+package cli
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"ai-factory/internal/decisions"
+	"ai-factory/internal/documents"
+	"ai-factory/internal/workflow"
+	"ai-factory/templates"
+)
+
+func (app *App) show(d *Doc) {
+	if app.opt["worktree"] != "" {
+		d.Worktree, _ = os.Getwd()
+		d.Branch = parent(d.ID)
+		if app.opt["json"] == "" {
+			fmt.Println("Worktree:", d.Worktree, "Branch:", d.Branch)
+		}
+	}
+	if app.opt["json"] != "" {
+		output(map[string]any{"document": d, "version": 1, "checks": app.report.Checks, "results": app.report.Results})
+	} else {
+		fmt.Printf("%s  %s  %s\n", d.ID, d.Status, d.Path)
+	}
+}
+
+func (app *App) create(kind, id, name, path, body string) *Doc {
+	if name == "" || slug(name) == "" {
+		fail("provide a name")
+	}
+	if exists(path) || app.docs[id] != nil {
+		fail("already exists: %s", path)
+	}
+	d := &Doc{ID: id, Kind: workflow.Kind(kind), Name: name, Status: "TODO", Description: app.opt["description"], Components: split(app.opt["components"]), Path: path, Body: "\n" + body, Extra: map[string]any{}}
+	if kind == "adr" || kind == "decision" {
+		d.Status = "Proposed"
+	}
+	app.docs[id] = d
+	return d
+}
+
+func (app *App) newItem(kind, name string) {
+	if kind != "feature" && kind != "issue" {
+		fail("expected feature or issue")
+	}
+	if slug(name) == "" {
+		fail("provide a name")
+	}
+	id := app.newID(kind, name)
+	file := "plan.md"
+	if kind == "issue" {
+		file = "investigation.md"
+	}
+	if app.opt["worktree"] != "" {
+		ref := app.base()
+		if ref == "" {
+			fail("set git.base or --base before creating a worktree")
+		}
+		dir := app.addTree(id, ref, false)
+		check(os.Chdir(dir))
+	}
+	dir := filepath.Join("aif", kind+"s", "open", id)
+	d := app.create(kind, id, name, filepath.Join(dir, file), templates.Text(kind+"/"+file))
+	if kind == "issue" {
+		s := app.create("solution", id+"/solution", "Solution", filepath.Join(dir, "solution.md"), templates.Text("issue/solution.md"))
+		save(s, d)
+	} else {
+		save(d)
+	}
+	app.show(d)
+}
+
+func (app *App) audit() {
+	for _, d := range app.docs {
+		if d.Kind == "adr" && d.Status == "Accepted" && !d.Approved() {
+			fail("stale approval for %s", d.ID)
+		}
+		if d.Kind == "task" && d.Status == "Done" && !d.Evidence("Unit").Passed() {
+			fail("%s lacks unit evidence", d.ID)
+		}
+		if d.Kind != "feature" && d.Kind != "issue" {
+			continue
+		}
+		app.auditParent(d)
+	}
+}
+
+func (app *App) documentation(p *Doc, live bool) {
+	if !templates.Complete(p.Body) {
+		fail("complete documentation impact checklist in %s", p.Path)
+	}
+	for _, a := range app.docs {
+		if a.Kind != "adr" || a.Work() != p.ID || a.Status != "Accepted" {
+			continue
+		}
+		found := app.architectureLinked(a, live)
+		if !found {
+			fail("update architecture.md with a link to %s", a.ID)
+		}
+	}
+}
+
+func (app *App) workflow(cmd, id, arg, name string) {
+	if cmd == "new" {
+		app.newItem(id, arg)
+		return
+	}
+	if cmd == "task" || cmd == "decision" || cmd == "adr" {
+		app.addChild(cmd, id, arg, name)
+		return
+	}
+	if cmd == "test" {
+		id, arg = arg, id
+	}
+	d := app.get(id)
+	if cmd == "approve" {
+		app.approve(d)
+		return
+	}
+	p := app.prepareTransition(cmd, arg, d)
+	if p == nil {
+		return
+	}
+	app.transition(cmd, arg, d, p)
+}
+
+func target(m workflow.Records, d, p *Doc) *Doc { t, err := m.StartTarget(d, p); check(err); return t }
+
+func (app *App) newID(kind, name string) string {
+	used := map[string]bool{}
+	for _, w := range trees() {
+		for _, typeName := range []string{"open", "done"} {
+			entries, _ := os.ReadDir(filepath.Join(w.Path, "aif", kind+"s", typeName))
+			for _, e := range entries {
+				used[e.Name()] = true
+			}
+		}
+	}
+	id := strings.ToUpper(kind[:1]) + "-" + slug(name) + "-" + code()
+	for used[id] || app.docs[id] != nil {
+		id = id[:len(id)-3] + code()
+	}
+	return id
+}
+
+func (app *App) auditParent(d *Doc) {
+	if d.Status == "Done" {
+		if !d.Evidence("Integration").Passed() {
+			fail("missing test evidence for %s", d.ID)
+		}
+		if !strings.Contains(d.Path, "/done/") || app.docs.Phase(d.ID) != "Integration Tests" {
+			fail("inconsistent closure: %s", d.ID)
+		}
+		check(app.docs.ApprovalRequired(d.ID))
+		app.documentation(d, false)
+	} else if strings.Contains(d.Path, "/done/") || app.docs.Phase(d.ID) != d.Status {
+		fail("%s: expected open status %s", d.ID, app.docs.Phase(d.ID))
+	}
+}
+
+func (app *App) architectureLinked(a *Doc, live bool) bool {
+	found := false
+	paths, _ := filepath.Glob("aif/components/*/architecture.md")
+	for _, file := range append(paths, "aif/architecture.md") {
+		if !exists(file) || !strings.Contains(string(read(file)), a.ID) {
+			continue
+		}
+		if live && app.base() != "" {
+			old, e := git(".", "show", app.base()+":"+file)
+			if e == nil && strings.Contains(old, a.ID) {
+				continue
+			}
+		}
+		found = true
+	}
+	return found
+}
+
+func (app *App) addChild(cmd, id, arg, name string) {
+	if id != "add" {
+		fail("expected add ID NAME")
+	}
+	p := app.get(arg)
+	if (p.Kind != "feature" && p.Kind != "issue") || p.Status == "Done" {
+		fail("expected open feature or issue")
+	}
+	n := len(app.docs.Children(p.ID, workflow.Kind(cmd))) + 1
+	key := fmt.Sprintf("%s/%s-%03d", p.ID, strings.ToUpper(cmd[:1]), n)
+	path := filepath.Join(filepath.Dir(p.Path), fmt.Sprintf("%s-%03d.md", cmd, n))
+	body := templates.Text(cmd + ".md")
+	if cmd == "task" {
+		taskID := app.docs.NextTask(p.ID)
+		key = taskID.String()
+		path = filepath.Join(filepath.Dir(p.Path), "task-"+strings.TrimPrefix(taskID.Local, "T-")+".md")
+	}
+	if cmd == "adr" {
+		key = "ADR-" + slug(name) + "-" + code()
+		path = "aif/adr/" + key + ".md"
+	}
+	d := app.create(cmd, key, name, path, body)
+	if len(d.Components) == 0 {
+		d.Components = p.Components
+	}
+	if cmd == "adr" {
+		d.Extra["Work"] = p.ID
+	}
+	if cmd == "task" {
+		d.DependsOn = split(app.opt["after"])
+		check(app.docs.Validate())
+	}
+	delete(p.Extra, "UnitCoverage")
+	delete(p.Extra, "Integration")
+	p.Status = app.docs.Phase(p.ID)
+	save(d, p)
+	app.show(d)
+}
+
+func (app *App) approve(d *Doc) {
+	if d.Kind != "adr" || app.opt["by"] == "" || app.opt["ref"] == "" {
+		fail("approve ADR --by REVIEWER --ref APPROVAL")
+	}
+	approval, e := decisions.New(app.opt["by"], app.opt["ref"], d.ApprovalDigest(), time.Now())
+	check(e)
+	d.Approve(approval)
+	save(d)
+	app.show(d)
+}
+
+func (app *App) runTests(arg string, d, p *Doc) {
+	stage := "Unit"
+	if arg == "unit" {
+		check(d.BeginUnit())
+		p.Status = app.docs.Phase(p.ID)
+		save(d, p)
+	} else if arg == "integration" && p == d {
+		stage = "Integration"
+		check(app.docs.BeginIntegration(p))
+		save(p)
+		app.runChecks("integration", d.ID)
+	} else {
+		fail("start a task for unit tests or finish all tasks for integration")
+	}
+	err := app.suite(arg, d)
+	stamp := ""
+	if err == nil {
+		stamp = snapshot()
+	}
+	d.RecordTest(stage, err, stamp)
+	p.Status = app.docs.Phase(p.ID)
+	if d == p {
+		save(p)
+	} else {
+		save(d, p)
+	}
+	check(err)
+	app.show(d)
+}
+
+func (app *App) closeItem(d, p *Doc) {
+	if d != p {
+		fail("close a feature or issue")
+	}
+	check(app.docs.CanClose(p, snapshot()))
+	app.documentation(p, true)
+	app.runChecks("before_close", d.ID)
+	changes, err := app.docs.Close(p, snapshot())
+	check(err)
+	check(documents.Save("done", changes...))
+	app.show(p)
+}
+
+func (app *App) transition(cmd, arg string, d, p *Doc) {
+	id := d.ID
+	switch cmd {
+	case "start":
+		if p.Status == "TODO" {
+			app.runChecks("plan_ready", p.ID)
+		}
+		d = target(app.docs, d, p)
+		if d == p {
+			app.show(p)
+			return
+		}
+		app.runChecks("task_start", d.ID)
+		check(d.Start())
+	case "test":
+		app.runTests(arg, d, p)
+		return
+	case "finish":
+		check(d.CanFinish(snapshot()))
+		app.runChecks("task_finish", id)
+		check(d.Finish(snapshot()))
+	case "close":
+		app.closeItem(d, p)
+		return
+	case "reopen":
+		moveTo := ""
+		if p.Status == workflow.Done {
+			moveTo = "open"
+		}
+		changed, err := app.docs.Reopen(p, d, app.opt["reason"])
+		check(err)
+		check(documents.Save(moveTo, changed...))
+		app.show(p)
+		return
+	default:
+		fail("unknown command %q", cmd)
+	}
+	p.Status = app.docs.Phase(p.ID)
+	save(d, p)
+	app.show(d)
+}
+
+func (app *App) prepareTransition(cmd, arg string, d *Doc) *Doc {
+	id := d.ID
+	p := app.get(parent(id))
+	if p.Kind != "feature" && p.Kind != "issue" {
+		fail("expected a feature, issue or task")
+	}
+	if p.Status == "Done" && cmd != "reopen" {
+		fail("reopen %s first", p.ID)
+	}
+	if cmd == "review" {
+		app.review(d, arg)
+		app.show(d)
+		return nil
+	}
+	if cmd != "reopen" {
+		check(app.docs.ApprovalRequired(p.ID))
+	}
+	return p
+}

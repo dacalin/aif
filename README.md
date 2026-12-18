@@ -1,0 +1,327 @@
+# AI Factory
+
+`aif` is a Go CLI for managing features, issues, decisions and project checks in a repository. The active coding agent follows an installed skill and calls the CLI. You can also use every command directly. The CLI never launches an agent or calls a model.
+
+[Install a binary](#install-a-binary) | [Set up a consumer repository](#set-up-a-consumer-repository) | [Work through a feature](#work-through-a-feature) | [Checks and CI](#checks-and-ci) | [Recover an interrupted update](#recover-an-interrupted-update)
+
+## Install a binary
+
+AI Factory runs on Linux, macOS and Windows, on x86-64 and ARM64. Install [Go 1.22 or later](https://go.dev/dl/) and [Git](https://git-scm.com/downloads) first.
+
+The CLI compiles repository-defined Go checks locally. The installers verify both dependencies, detect the OS and CPU, verify the binary against `SHA256SUMS`, then run `aif --version` before replacing the installed file. They never install dependencies or edit your shell profile.
+
+### Install from a local bundle
+
+Use a trusted release bundle containing the installer, `SHA256SUMS` and your platform binary. From the directory containing those files, run the following on Linux, macOS or Git Bash.
+
+```sh
+sh install.sh
+export PATH="$HOME/.local/bin:$PATH"
+aif --version
+```
+
+On native Windows use PowerShell.
+
+```powershell
+.\install.ps1
+$env:Path = "$HOME\.local\bin;$env:Path"
+aif --version
+```
+
+Add the same directory to your persistent `PATH` to use it in new terminals. Set `AIF_INSTALL_DIR` to change the destination. The default is `~/.local/bin`. On Windows the binary is named `aif.exe`. Re-run the installer to upgrade.
+
+### Download from GitHub
+
+For GitHub downloads after publication, use the installer from a trusted checkout or release and specify the repository. Replace the example owner and repository below. The installer defaults to the latest published release. Set `AIF_VERSION` to an exact tag to pin a release.
+
+```sh
+AIF_REPO=OWNER/REPOSITORY sh install.sh
+```
+
+```powershell
+$env:AIF_REPO = 'OWNER/REPOSITORY'
+.\install.ps1
+```
+
+For offline installation set `AIF_DIST_DIR` to a local bundle. It takes precedence over GitHub downloads. Without either setting, the installer looks next to itself and in the adjacent `dist/` subdirectory.
+
+## Developing AI Factory
+
+This repository uses its own [configuration](aif/config.yaml), [architecture](aif/architecture.md), [checks](aif/rules.md) and [work records](aif/features/). Run `make test check` for Go tests, vet, document validation and the project checks. The [package guide](aif/overview.md) maps each responsibility to its source. Edit [Markdown and YAML templates](templates/) to change the defaults for new projects, then rebuild.
+
+## Build from source
+
+Run `make build test` to build `bin/aif`, run tests and Go vet. Alternatively use `go install ./cmd/aif`. To produce and test the complete distribution from a checkout on Linux or macOS, run the following.
+
+```sh
+make test-install
+sh install.sh
+```
+
+For this development workspace with a local Go toolchain, first run `export PATH="$PWD/.tools/go/bin:$PATH"`. To use the development build without installing, add `$PWD/bin` to `PATH` as well.
+
+`make release VERSION=v1.0.0` embeds the supplied label in each binary. The default label is `dev`. The output directory contains the following files.
+
+| System | x86-64 | ARM64 |
+| --- | --- | --- |
+| Linux | `aif-linux-amd64` | `aif-linux-arm64` |
+| macOS | `aif-darwin-amd64` | `aif-darwin-arm64` |
+| Windows | `aif-windows-amd64.exe` | `aif-windows-arm64.exe` |
+
+Both installers and the checksum manifest are included. Checksums detect corruption. Obtain the manifest from a trusted source. Binaries are unsigned. The [release workflow](.github/workflows/release.yml) builds and tests the distribution on manual dispatch or a `v*` tag push. A tag build prepares a draft GitHub Release after smoke tests pass. Publication is manual.
+
+## Set up a consumer repository
+
+Run from the root of a trusted project. Replace `dev` with your integration branch. Use `origin/dev` to compare with its last fetched remote state. AI Factory never fetches automatically.
+
+```sh
+aif init --agent both --base dev --dry-run
+aif init --agent both --base dev
+```
+
+Choose `codex` (default), `claude`, `both`, or `none`. Initialization adds missing files and a short marked instruction block for the selected clients. Review and commit the setup before creating linked worktrees. Run `aif update --agent both --dry-run` to preview skill updates. Existing locally modified skills are preserved.
+
+| Agent | Plan a feature | Start work |
+| --- | --- | --- |
+| Codex | `$aif-create-feature Order retry` | `$aif-implement ID` |
+| Claude Code | `/aif-create-feature Order retry` | `/aif-implement ID` |
+
+### Configure tests and rules
+
+Edit `aif/config.yaml` to match your project. The following example assumes Python tests and the example Go rule copied from [examples/domain-imports](examples/domain-imports) into the consuming project's `aif/rules/domain-imports/`. The rule inspects Go files in domain directories. Omit the rule in a Python-only project or replace it with a parser for the target language.
+
+```yaml
+version: 1
+git:
+  base: dev
+tests:
+  unit: [python, -m, pytest, tests/unit]
+  integration: [python, -m, pytest, tests/integration]
+global: []
+rules:
+  domain-imports:
+    type: go
+    package: ./aif/rules/domain-imports
+    events: [task_finish, pre_commit, ci]
+    required: true
+  lint:
+    type: command
+    argv: [ruff, check, .]
+    events: [task_finish, ci]
+    required: true
+components:
+  orders:
+    paths: [services/orders/**]
+    rules: [domain-imports]
+  billing:
+    paths: [services/billing/**]
+    rules: [domain-imports, lint]
+```
+
+## Work through a feature
+
+Use [`aif-implement`](skills/aif-implement/SKILL.md) with a feature or issue ID to work through the whole item. Give it a task ID to stop after that task. The terminal command `aif start` selects work and updates status. The agent writes the code and tests.
+
+| When | Agent action | What the CLI enforces |
+| --- | --- | --- |
+| Start a task | Read the plan and run `aif start ID` | Dependencies, ADR approval and applicable start checks |
+| Implement | Change the code, then write focused unit tests | The agent is responsible for test quality |
+| Test | Run `aif test unit TASK` | Unit suite and configured new-code coverage minimum |
+| Finish | Run `aif finish TASK` | Current unit evidence and required `task_finish` checks |
+| All tasks are done | Write integration tests, then run `aif test integration PARENT` | Task completion, integration checks, configured coverage recheck and integration suite |
+| Close | Update docs and run `aif close PARENT` | Current integration evidence, documentation checklist and required `before_close` checks |
+
+### Create the plan and tasks
+
+The agent skill `aif-create-feature` writes the plan and creates tasks. If you use the terminal directly, fill in `plan.md` and add the tasks yourself.
+
+```sh
+aif new feature "Order retry" --components orders
+# Substitute the printed ID throughout.
+id=F-order-retry-mz1
+aif task add "$id" "Define retry contract"
+aif task add "$id" "Handle duplicate orders" --after "$id/T-001"
+aif context "$id" --json
+aif list --kind task --ready
+aif start "$id"
+```
+
+### Record decisions
+
+Fill in the generated plan, acceptance criteria and task details.
+
+- For a defect use `aif new issue NAME` and fill in the investigation and solution.
+- Use `aif decision add "$id" NAME` for implementation decisions.
+- Create an architecture decision with `aif adr add "$id" NAME`.
+- A human records approval with `aif approve ADR-ID --by NAME --ref REVIEW-URL`. Changed decision text invalidates the approval. Link the ADR ID in the relevant architecture document.
+
+### Test and finish each task
+
+After implementing the first task and writing its unit tests, run the following.
+
+```sh
+aif test unit "$id/T-001"
+aif finish "$id/T-001"
+aif start "$id/T-002"
+# Implement the second task and write its unit tests.
+aif test unit "$id/T-002"
+aif finish "$id/T-002"
+```
+
+### Integrate and close
+
+Create integration tests from the acceptance criteria, then run them.
+
+```sh
+aif test integration "$id"
+# Update permanent docs and complete all four [x] items in the plan.
+aif close "$id"
+aif validate
+```
+
+After a failed suite, diagnose it and repeat the test command. Use `aif reopen "$id/T-001" --reason "Regression"` to invalidate dependent tasks and return archived work to `open/`. Skills stop after one task for task IDs and continue through integration for parent IDs.
+
+## Require unit coverage on new code
+
+Enable the optional coverage policy in `aif/config.yaml`. The example sets **80%** as the minimum for added or modified executable lines in Python source files. Choose a whole percentage from 1 to 100. This example assumes `uv`, `pytest` and `pytest-cov` with LCOV support.
+
+```yaml
+git:
+  base: origin/main
+coverage:
+  minimum: 80
+  include: ["src/**/*.py"]
+  exclude: ["src/generated/**", "src/**/test_*.py"]
+tests:
+  unit: [uv, run, pytest, tests/unit, --cov=src, "--cov-report=lcov:{coverage}"]
+  integration: [uv, run, pytest, tests/integration]
+```
+
+- **Report** — `aif` replaces `{coverage}` with a fresh temporary filename. Use any unit runner that can write LCOV there. Include unexecuted files and lines. Use absolute or repository-relative source paths and ignore generated artifacts such as `.coverage` in Git.
+- **Scope** — Set `git.base` to the integration branch and work on a separate branch. The comparison starts at the merge base with `HEAD` and includes committed, staged, unstaged and untracked changes. Patterns use repository-relative paths with `**` matching zero or more directories.
+- **Threshold** — Across the whole diff, divide covered new lines by all new executable lines reported by LCOV. Unchanged lines do not count. No new executable lines means the threshold is inapplicable. A missing report, missing changed source file or missing line data fails the run.
+- **Evidence** — A failed threshold moves the task to `Fixing Tests`. Add tests and rerun `aif test unit TASK`. A successful run records `UnitCoverage` in the task header. At integration, the CLI reruns the unit suite with fresh coverage before the integration suite, so integration hits cannot inflate the unit percentage.
+- **Limits** — The policy relies on the configured reporter to identify executable lines. Coverage alone cannot establish that assertions are meaningful. Without a `coverage` block, only the configured suites and rules apply. A standalone `aif check` does not run the test suites.
+
+## Start an existing plan in a worktree
+
+After creating the feature and adding tasks, run this from the planning checkout.
+
+```sh
+aif start F-order-retry-mz1 --worktree
+cd ../F-order-retry-mz1
+aif status --current
+```
+
+The command creates a sibling checkout and branch named after the feature or issue. It uses the configured integration base, falls back to `HEAD` when no base resolves by default, and accepts an explicit `--base HEAD`. The chosen commit must contain `aif/config.yaml`.
+
+The selected item's Markdown records and linked ADRs carry over even if uncommitted. Other local edits stay behind. The original plan stays in place. Continue editing in the printed worktree and commit the copied records there.
+
+The first ready task starts in that checkout. To choose a task, use `aif start F-order-retry-mz1/T-002 --worktree`. Repeating either command reuses the checkout on the item branch and preserves its progress. It does not recopy later edits from the planning checkout. With `--json`, read `document.Worktree` and `document.Branch`. The CLI cannot change the caller's working directory or move an active agent session.
+
+## Worktrees and dashboard
+
+```sh
+aif new feature "Order retry" --worktree
+aif status
+aif status --include-merged
+aif status --current
+aif list --all-worktrees --component orders --json
+```
+
+Worktree creation uses the committed base, creates a sibling checkout and prints its path. Open the agent there to implement the work. The dashboard compares each local checkout to its merge base and shows divergent records as conflicts. Clean integrated checkouts are hidden in the terminal. Inspect unconfirmed branches manually, especially after squash merges. Remove a linked checkout with `git worktree remove PATH` only after verifying integration and checking for local changes.
+
+## Skill templates
+
+The implementation skill was renamed from `aif-start` to `aif-implement`. Run `aif update --agent both --dry-run` to preview the migration. On update, the CLI retires unchanged managed copies of the old skill and preserves customized copies.
+
+All eight built-in skills live in [skills/](skills/). Each `skills/aif-<name>/SKILL.md` is the complete file installed for Codex and Claude Code, including its YAML header. Edit the Markdown directly and run `make build test` to embed changes in the standalone binary. In a consumer repository, preview changes with `aif update --agent both --dry-run` and apply them with `aif update --agent both`. Locally edited templates are preserved.
+
+## Discover and create rules
+
+Use the following skills in an agent session. Existing projects can preview the new templates with `aif update --agent both --dry-run` and install them with `aif update --agent both`. Choose `codex` or `claude` instead for a single client.
+
+| Intent | Codex | Claude Code |
+| --- | --- | --- |
+| Identify missing checks from repository evidence | `$aif-suggest-rules` | `/aif-suggest-rules` |
+| Turn a policy or selected suggestion into a rule | `$aif-create-rule` | `/aif-create-rule` |
+| Request a review rubric specifically | `$aif-create-review` | `/aif-create-review` |
+
+For example, ask `$aif-suggest-rules Inspect the wallets component and our CI coverage`. The agent reads source, tests, configuration and existing checks. It ranks gaps with file references, explains risks and proposes bindings. It leaves the repository unchanged. Selecting a suggestion starts the proposal stage.
+
+You can also ask directly, for example `$aif-create-rule Prevent domain code from importing database adapters`. The agent checks for existing coverage and recommends a mechanism.
+
+| Type | When to use it | Example |
+| --- | --- | --- |
+| `command` | An installed tool already provides a reliable check | Ruff in check mode |
+| `go` | A project-specific policy has a deterministic test | Inspect imports against allowed layer dependencies |
+| `skill` | A reviewer needs to evaluate context and evidence | Assess whether a recovery plan covers realistic failure modes |
+
+The creation skill shows the proposed YAML, scope, triggers, required status, implementation and examples. It waits for explicit user confirmation before changing files or running the proposed checks. This is an instruction for the active agent. The CLI does not enforce approval of direct file edits.
+
+## Checks and CI
+
+Run `aif check` to execute global and component-bound Go and command rules once each against the working tree, even when Git has no changes.
+
+Commands run first, followed by Go checks and any requested skill reviews. Each row gives the name, type and status. Failed checks include diagnostics underneath. The final line summarizes the run. Manual checks ignore event filters and send `manual` as the event. Explicit events still use their configured triggers and scope.
+
+```sh
+aif check --list                 # Show configured rules without running them
+aif check --component orders     # Only rules bound to orders
+aif check --rule domain-imports  # Run one named rule
+aif check --all --task "$id"     # Include skill review evidence for this item
+aif check --explain              # Preview the default selection
+```
+
+A required skill without matching evidence reports a pending review. Use `--all --explain` to preview the full selection without checking evidence. Use `--json` for machine-readable output.
+
+Run project code only in trusted workspaces or isolated CI. Commands run from the project root without a shell. Go checks are built using Go's build cache. Each check receives JSON on stdin containing `version`, `event`, `id`, `components` and `paths`. Print findings to stdout and exit nonzero on failure. Use `expectEmptyStdout: true` for commands such as `gofmt -l .`.
+
+- Preview selection with `aif check --event task_finish --task TASK-ID --explain`.
+- Add `aif check --event pre_commit` to an existing pre-commit hook to test a temporary copy of the Git index. Untracked dependencies are absent there.
+- In CI install Go and the CLI, fetch the base and branch history, then run `aif check --event ci --base origin/dev`. This validates workflow records and runs rules bound to CI. Configure actual unit and integration test jobs in CI as well.
+- Use `type: skill` and `source: aif/rules/review/SKILL.md` for an agent rubric. Record results with `aif review ID RULE --verdict pass --evidence "specific findings"`. Required reviews block their event until recorded. Supply `--task ID` to check a review in CI.
+
+## Check results and execution limits
+
+The default is sequential. To run independent checks concurrently, set `parallelism: 2` at the top level of `aif/config.yaml`. Rules of the same type share the limit. The group order remains command, Go, skill, and skill evidence is checked serially. Checks must be safe to run side by side before enabling concurrency. Each rule accepts a duration such as `timeout: 30s`. The default is ten minutes.
+
+`aif check --json` keeps `checks` for existing consumers and includes version 1 structured `results`. Each result has a name, type, event, status, required flag, duration in milliseconds, and findings. An executable can emit a JSON array with `file`, `line` and `message` for each violation and exit nonzero. Plain text diagnostics remain supported. The following example shows a successful check.
+
+```json
+{
+  "version": 1,
+  "ok": true,
+  "checks": [
+    "lint: pass"
+  ],
+  "results": [
+    {
+      "name": "lint",
+      "type": "command",
+      "event": "manual",
+      "status": "pass",
+      "required": true,
+      "duration_ms": 42,
+      "findings": []
+    }
+  ]
+}
+```
+
+## Recover an interrupted update
+
+If a multi-file transition stops midway, recover only operations you recognize in a trusted checkout.
+
+1. Inspect `aif/.pending.json` and the affected files.
+2. Ensure no writer is running and remove a stale empty `aif/.lock` directory if necessary.
+3. Run `aif recover --dry-run` to check the stored paths and hashes.
+4. Run `aif recover` to resume the pending writes and archive move.
+
+Recovery refuses conflicting edits. Preserve any manual changes before resolving the conflict.
+
+## First iteration limits
+
+Approval names and review evidence are repository records. Use protected reviews in your Git host to authenticate reviewers. Documentation checks validate checklist completion and ADR references. Human review still determines accuracy. Test commands are project-wide. The terminal reads local worktrees only. A crashed writer can leave `aif/.lock` behind. Verify no writer is active before removing the empty lock directory.
+
+See the [design and roadmap](docs/ai-factory-plan.md) for proposed extensions.

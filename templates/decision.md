@@ -1,0 +1,7 @@
+## Context
+
+## Alternatives
+
+## Decision
+
+## Consequences

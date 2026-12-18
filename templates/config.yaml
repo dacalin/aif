@@ -1,0 +1,7 @@
+version: 1
+git:
+    base: ""
+global: []
+rules: {}
+components: {}
+tests: {}

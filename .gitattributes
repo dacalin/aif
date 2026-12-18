@@ -1,0 +1,4 @@
+*.sh text eol=lf
+skills/*/SKILL.md text eol=lf
+templates/* text eol=lf
+templates/**/*.md text eol=lf
