@@ -219,7 +219,7 @@ func (ctx projectContext) record(d *Doc, missingApproval bool) string {
 }
 
 func needsBody(d *Doc, id string, full bool) bool {
-	return full || d.ID == id || d.Kind.Parent() || d.Kind == workflow.Solution || d.Question()
+	return full || d.ID == id || d.Kind.Parent() || d.Kind == workflow.Solution || d.Question() || d.Kind == workflow.Review
 }
 
 func (ctx *projectContext) addDecision(d *Doc, full bool) {

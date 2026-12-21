@@ -27,3 +27,7 @@ Uses the Go build cache. Review evidence belongs to work records. Honor timeouts
 ## Accepted ADRs
 
 [Package boundaries](../../adr/ADR-organize-go-packages-by-capability-and-isolate-domain-invariants-nld.md) and [versioned guidance](../../adr/ADR-versioned-project-guidance-and-human-plan-approval-r4h.md).
+
+## Independent review
+
+Three required global before_close skills consume independent review evidence for integration tests, unit tests and plan compliance. Custom skill checks retain individual verdicts.

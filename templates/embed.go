@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-//go:embed *.md *.yaml *.mod feature/*.md issue/*.md
+//go:embed *.md *.yaml *.mod feature/*.md issue/*.md reviews/*.md
 var files embed.FS
 
 func Text(name string) string {

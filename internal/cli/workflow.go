@@ -156,6 +156,7 @@ func (app *App) newID(kind, name string) string {
 }
 
 func (app *App) auditParent(d *Doc) {
+	check(app.docs.CheckReviewHistory(d))
 	if app.planning() && d.Status.PlanningStage() {
 		if strings.Contains(d.Path, "/done/") {
 			fail("planning item must be open")
@@ -179,8 +180,8 @@ func (app *App) auditPhase(d *Doc) {
 		}
 		check(app.docs.ApprovalRequired(d.ID))
 		app.documentation(d, false)
-	} else if strings.Contains(d.Path, "/done/") || app.docs.Phase(d.ID) != d.Status {
-		fail("%s: expected open status %s", d.ID, app.docs.Phase(d.ID))
+	} else if strings.Contains(d.Path, "/done/") || app.docs.ExpectedPhase(d) != d.Status {
+		fail("%s: expected open status %s", d.ID, app.docs.ExpectedPhase(d))
 	}
 }
 
@@ -317,6 +318,9 @@ func (app *App) runTests(arg string, d, p *Doc) {
 	d.RecordTest(stage, err, stamp)
 	p.Status = app.docs.Phase(p.ID)
 	if d == p {
+		if err == nil && app.independentReview() {
+			p.AwaitReview(time.Now(), app.cfg.ReviewMaxRounds)
+		}
 		save(p)
 	} else {
 		save(d, p)
@@ -331,6 +335,7 @@ func (app *App) closeItem(d, p *Doc) {
 	}
 	check(app.docs.CanClose(p, snapshot()))
 	app.documentation(p, true)
+	app.requireReview(p)
 	app.runChecks("before_close", d.ID)
 	changes, err := app.docs.Close(p, snapshot())
 	check(err)
@@ -390,8 +395,7 @@ func (app *App) prepareTransition(cmd, arg string, d *Doc) *Doc {
 		fail("reopen %s first", p.ID)
 	}
 	if cmd == "review" {
-		app.review(d, arg)
-		app.show(d)
+		app.recordReview(d, arg)
 		return nil
 	}
 	if cmd != "reopen" {

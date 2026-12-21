@@ -28,3 +28,7 @@ Markdown is authoritative. Check previous hashes and recover interrupted edits f
 ## Accepted ADRs
 
 [Package boundaries](../../adr/ADR-organize-go-packages-by-capability-and-isolate-domain-invariants-nld.md) and [versioned guidance](../../adr/ADR-versioned-project-guidance-and-human-plan-approval-r4h.md).
+
+## Independent review
+
+The review policy validates the ordered results, severity and affected tasks. Append-only Markdown review records accompany the parent through archival and reopening. The default budget is seven recorded rounds.

@@ -74,6 +74,7 @@ func TestPlanningQuestions(t *testing.T) {
 				file = "investigation.md"
 			}
 			p.edit("aif/"+kind+"s/open/"+id+"/"+file, "[ ]", "[x]")
+			p.passReview(id)
 			p.cli("close", id)
 			phase("Done")
 		})
@@ -98,7 +99,7 @@ func TestPlanningSubmission(t *testing.T) {
 
 func TestPreSubmissionProject(t *testing.T) {
 	p := fixture(t)
-	p.edit("aif/config.yaml", "0.0.3", "0.0.2")
+	p.edit("aif/config.yaml", "0.0.4", "0.0.2")
 	id := strings.Fields(p.cli("new", "feature", "Before migration"))[0]
 	p.cli("decision", "add", id, "Legacy local record")
 	p.cli("task", "add", id, "Work")

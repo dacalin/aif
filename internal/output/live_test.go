@@ -125,3 +125,18 @@ func TestPlanningAlerts(t *testing.T) {
 		}
 	}
 }
+
+func TestReviewAlerts(t *testing.T) {
+	d := &workflow.Record{Kind: workflow.Feature, Status: workflow.PendingReview, ID: "F-fixture"}
+	v := Snapshot{Filtered: []*workflow.Record{d}}
+	for _, want := range []string{"Independent review needed", "Return findings to implementer", "human input required"} {
+		frame := (Screen{160, 24, true}).Frame(v, time.Now(), nil)
+		if !strings.Contains(frame, want) || !strings.Contains(frame, "\x1b[97;41mF-fixture") {
+			t.Fatal(frame)
+		}
+		if d.Status == workflow.ChangesRequested {
+			d.Extra = map[string]any{"ReviewEscalation": "required"}
+		}
+		d.Status = workflow.ChangesRequested
+	}
+}

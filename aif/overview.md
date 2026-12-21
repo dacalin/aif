@@ -24,3 +24,7 @@ Resolve material questions with the user before submitting a feature or issue pl
 - Review template changes with both new projects and existing checkouts.
 - Preserve locally edited skills and historical decisions.
 - Keep rules and templates usable offline after dependencies are installed.
+
+## Independent review
+
+The host delegates a single independent reviewer per round before closing work. See the [review workflow](../README.md#independent-review-004).

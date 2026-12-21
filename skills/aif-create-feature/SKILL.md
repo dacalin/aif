@@ -18,7 +18,7 @@ description: Discuss scope, design and document a feature, then obtain human pla
 
 ## Step 3. Identify and discuss open questions
 
-- On 0.0.3, check `aif decision list ID --pending` before asking. Reuse existing questions.
+- On 0.0.3 and later, check `aif decision list ID --pending` before asking. Reuse existing questions.
 - For each material uncertainty about requirements, scope, risks or trade-offs, run `aif decision add ID "Question?"`. Document context, alternatives and a recommendation in the generated file.
 - Present the questions and options to the user. **Wait for the user's answers.** Never invent an answer or substitute the recommendation.
 - Use `aif decision add ID "Technical choice" --routine` only for local implementation details that require no human input.
@@ -45,7 +45,7 @@ description: Discuss scope, design and document a feature, then obtain human pla
 
 ## Step 7. Request plan approval
 
-- On 0.0.3 run `aif plan submit ID`. Resubmit after changes.
+- On 0.0.3 and later run `aif plan submit ID`. Resubmit after changes.
 - Present the final plan to the human for `aif approve ID --by NAME --ref REFERENCE`.
 - Never manufacture approval or approve on the human's behalf.
 - If the agreed scope changes, discuss it again.

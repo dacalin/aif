@@ -103,6 +103,7 @@ func TestWorkflow(t *testing.T) {
 	p.cli("test", "integration", id)
 	p.reject("checklist", "close", id)
 	p.edit("aif/issues/open/"+id+"/investigation.md", "[ ]", "[x]")
+	p.passReview(id)
 	p.cli("close", id)
 	p.cli("validate")
 	p.cli("reopen", task, "--reason", "regression")

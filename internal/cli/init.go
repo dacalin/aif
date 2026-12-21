@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"ai-factory/internal/workflow"
 	"ai-factory/skills"
 	"ai-factory/templates"
 
@@ -29,6 +30,9 @@ func (app *App) initProject(cmd string) {
 		app.scaffold(files)
 	} else if !exists("aif/config.yaml") {
 		fail("run aif init first")
+	}
+	for _, name := range workflow.ReviewRules() {
+		files["aif/rules/"+name+"/SKILL.md"] = templates.Text("reviews/" + name + ".md")
 	}
 	files["aif/components/TEMPLATE.md"] = templates.Text("component.md")
 	addSkills(files, agent)

@@ -6,6 +6,8 @@ import "fmt"
 type Status string
 
 const (
+	PendingReview    Status = "Pending Review"
+	ChangesRequested Status = "Changes Requested"
 	Planning         Status = "Planning"
 	WaitingDecision  Status = "Waiting Decision"
 	WaitingApproval  Status = "Waiting Approval"
@@ -24,6 +26,7 @@ const (
 type Kind string
 
 const (
+	Review   Kind = "review"
 	Feature  Kind = "feature"
 	Issue    Kind = "issue"
 	Task     Kind = "task"
@@ -39,12 +42,12 @@ func (d *Record) validStatus() error {
 		switch d.Status {
 		case TODO, Working, UnitTesting, FixingTests, Done:
 			return nil
-		case Planning, WaitingDecision, WaitingApproval, IntegrationTests:
+		case PendingReview, ChangesRequested, Planning, WaitingDecision, WaitingApproval, IntegrationTests:
 			if d.Kind.Parent() {
 				return nil
 			}
 		}
-	case Decision, ADR:
+	case Review, Decision, ADR:
 		switch d.Status {
 		case Proposed, Accepted, Superseded, Rejected:
 			return nil

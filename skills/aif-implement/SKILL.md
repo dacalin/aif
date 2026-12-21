@@ -19,7 +19,7 @@ description: Implement a planned feature, issue or task. Write and run unit test
 ## Step 2. Implement the selected task
 
 - Read the task's acceptance criteria. Implement only its scope.
-- Update the task notes. On 0.0.3, record routine implementation choices with `aif decision add PARENT NAME --routine`.
+- Update the task notes. On 0.0.3 and later, record routine implementation choices with `aif decision add PARENT NAME --routine`.
 - If a material question arises, **pause the entire item**. Use `aif decision add PARENT "Question?"` and follow the planning or investigation skill to collect a real answer, update the plan, resubmit and obtain renewed approval before resuming.
 - For new architecture decisions, pause, create the ADR with `aif adr add ID NAME`, and discuss it with the user.
 - Require human ADR approval and renewed plan approval for changes in scope. Never record invented approvals.
@@ -40,7 +40,9 @@ description: Implement a planned feature, issue or task. Write and run unit test
 
 ## Step 5. Integrate the whole item
 
+For Changes Requested, follow the latest independent report and reopen affected tasks with their findings. For Pending Review, resume aif-integrate at Step 5. Never self-review.
+
 Only when every task is `Done`, follow [aif-integrate](../aif-integrate/SKILL.md).
-Write or extend integration tests from the parent's acceptance criteria, run `aif test integration PARENT`, resolve failures, update documentation and run `aif close PARENT`.
+Write or extend integration tests from the parent's acceptance criteria, run `aif test integration PARENT`, resolve failures, update documentation, complete the independent review loop in aif-integrate and run `aif close PARENT`.
 
 Use `aif --help` for syntax. Never bypass failing checks or approve an ADR on behalf of a human.

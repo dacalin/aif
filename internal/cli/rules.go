@@ -82,12 +82,16 @@ func (app *App) review(d *Doc, name string) {
 	if r.Type != config.Skill || !contains([]string{"pass", "fail"}, v) || strings.TrimSpace(evidence) == "" {
 		fail("expected skill name, --verdict pass|fail and --evidence")
 	}
-	rubric, e := rules.Rubric(r.Source)
-	check(e)
-	review := rules.Review{Verdict: v, Snapshot: snapshot(), Rubric: rubric, Evidence: evidence}
+	rubric, err := rules.Rubric(r.Source)
+	check(err)
+	stampReview(d, name, v, evidence, snapshot(), rubric)
+	save(d)
+}
+
+func stampReview(d *Doc, name, v, evidence, stamp, rubric string) {
+	review := rules.Review{Verdict: v, Snapshot: stamp, Rubric: rubric, Evidence: evidence}
 	d.Extra["Review-"+name] = review.Stamp()
 	d.Extra["Evidence-"+name] = evidence
-	save(d)
 }
 
 func (app *App) runChecks(event config.Event, id string) {
@@ -128,7 +132,7 @@ func (app *App) manualChecks() {
 func (app *App) checkScope(q rules.Scope, id string) {
 	var meta map[string]any
 	if id != "" {
-		meta = app.get(id).Extra
+		meta = app.reviewMetadata(app.get(id))
 	}
 	checks, comps, err := rules.Select(app.cfg, q)
 	check(err)

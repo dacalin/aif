@@ -11,7 +11,7 @@ import (
 )
 
 func (app *App) planning() bool {
-	return migrations.Version(app.cfg.FactoryVersion) == "0.0.3"
+	return migrations.Version(app.cfg.FactoryVersion) == "0.0.3" || app.independentReview()
 }
 
 func (app *App) planningCommand(cmd, action, id string) {

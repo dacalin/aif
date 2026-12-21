@@ -5,6 +5,8 @@ description: Review the current work against the requested skill rubric in aif/c
 
 # Review the current work
 
+For the three independent checks in 0.0.4 (integration-test-quality, unit-test-quality and plan-compliance), use [aif-integrate](../aif-integrate/SKILL.md) Step 5 to delegate one [aif-reviewer](../aif-reviewer/SKILL.md) subagent. Do not record individual verdicts for these checks.
+
 ## Step 1. Find the review rubric
 
 Read `aif context ID` and `aif context --rule RULE`. Find the requested skill rubric in `aif/config.yaml`.

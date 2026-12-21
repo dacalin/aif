@@ -17,7 +17,7 @@ Reproduce the defect and record evidence in `investigation.md`.
 
 ## Step 3. Discuss unresolved questions
 
-- On 0.0.3, check `aif decision list ID --pending` before asking. Reuse existing questions.
+- On 0.0.3 and later, check `aif decision list ID --pending` before asking. Reuse existing questions.
 - For each material uncertainty about requirements, scope, risks or trade-offs, run `aif decision add ID "Question?"`. Document context, alternatives and a recommendation in the generated file.
 - Present the questions and options to the user. **Wait for the user's answers.** Never invent an answer or substitute the recommendation.
 - Use `aif decision add ID "Technical choice" --routine` only for local implementation details that require no human input.
@@ -42,7 +42,7 @@ Discuss uncertainty, alternatives, exclusions, risks and regression tests with t
 
 ## Step 7. Request approval
 
-On 0.0.3 run `aif plan submit ID`. Resubmit after changes. Present the investigation and solution for human approval via `aif approve ID --by NAME --ref REFERENCE`. Never invent or grant approval.
+On 0.0.3 and later run `aif plan submit ID`. Resubmit after changes. Present the investigation and solution for human approval via `aif approve ID --by NAME --ref REFERENCE`. Never invent or grant approval.
 
 ## Step 8. Add regression tasks
 

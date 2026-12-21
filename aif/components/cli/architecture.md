@@ -29,3 +29,7 @@ Uses a checkout lock for workflow writers, the skills manifest for safe updates 
 ## Accepted ADRs
 
 [Package boundaries](../../adr/ADR-organize-go-packages-by-capability-and-isolate-domain-invariants-nld.md) and [versioned guidance](../../adr/ADR-versioned-project-guidance-and-human-plan-approval-r4h.md).
+
+## Independent review
+
+The review command emits a preparation token and accepts a single JSON report through stdin or a file. The host supplies the delegated reviewer and returns its findings to the implementing agent.

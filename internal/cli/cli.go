@@ -110,6 +110,7 @@ const help = `aif — repository workflows for AI-assisted development
   check [--component NAME] [--rule NAME] [--all] [--list] [--explain]
       Runs all bound Go and command rules. --all includes skill reviews.
   check --event EVENT [--task ID] [--explain]
+  review ID --prepare | review ID --report FILE  (use - for stdin)
   review ID RULE --verdict pass|fail --evidence TEXT
   Add --json for machine-readable output.`
 
@@ -140,6 +141,7 @@ func Run(args []string) (exit int) {
 	cmd := a[0]
 	app.validateCheckOptions(cmd, a)
 	app.validateCommandOptions(cmd)
+	app.validateReviewArgs(a)
 	app.validatePlanningArgs(a)
 	if cmd != "context" && app.opt["full"] != "" {
 		fail("--full requires context")
@@ -161,6 +163,7 @@ func (app *App) loadConfig() {
 		check(err)
 	}
 	app.cfg = cfg
+	app.validateReviewConfig()
 }
 
 type Doc = workflow.Record
@@ -181,9 +184,9 @@ func (app *App) parseArgs(args []string) []string {
 		}
 		k := s[2:]
 		switch k {
-		case "routine", "pending", "full", "json", "ready", "current", "all-worktrees", "include-merged", "worktree", "dry-run", "explain", "help", "all", "list":
+		case "prepare", "routine", "pending", "full", "json", "ready", "current", "all-worktrees", "include-merged", "worktree", "dry-run", "explain", "help", "all", "list":
 			app.opt[k] = "yes"
-		case "answer", "replacement", "rule", "agent", "base", "components", "description", "after", "kind", "status", "component", "by", "ref", "reason", "event", "task", "verdict", "evidence":
+		case "report", "answer", "replacement", "rule", "agent", "base", "components", "description", "after", "kind", "status", "component", "by", "ref", "reason", "event", "task", "verdict", "evidence":
 			i++
 			if i >= len(args) {
 				fail("missing --%s value", k)

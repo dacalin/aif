@@ -45,3 +45,7 @@ Human plan approval covers the plan or investigation and issue solution. Complet
 ## Planning decisions
 
 The workflow checks recorded answers and the submitted plan before implementation. Question changes invalidate plan approval. Routine notes stay outside the approval digest. Decision and parent edits share a recoverable save. See [ADR-gate-implementation-on-resolved-planning-questions-tjh](adr/ADR-gate-implementation-on-resolved-planning-questions-tjh.md).
+
+## Independent review
+
+The host orchestrates one read-only subagent. The CLI binds its report to integration evidence, the reviewed work records and the previous history. Reports and parent updates share the recoverable document transaction. See [ADR-require-independent-review-rounds-before-closure-8ry](adr/ADR-require-independent-review-rounds-before-closure-8ry.md).

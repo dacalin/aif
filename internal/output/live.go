@@ -146,7 +146,7 @@ func (r row) line(width int) string {
 	if runewidth.StringWidth(label) > id {
 		label = runewidth.Truncate(label, id-9, "…") + runewidth.TruncateLeft(label, runewidth.StringWidth(label)-9, "")
 	}
-	left := cell(label, id) + "  " + cell(r.status, 17) + "  " + cell(r.progress, 5) + "  "
+	left := cell(label, id) + "  " + cell(r.status, 18) + "  " + cell(r.progress, 5) + "  "
 	if width >= 105 {
 		left += cell(r.branch, 14) + "  "
 	}
@@ -275,6 +275,15 @@ func (t tables) draw(width, height int, updated time.Time, line func(string, pri
 func planningNotice(d *workflow.Record) string {
 	if count := d.PendingCount(); count > 0 {
 		return fmt.Sprintf("Pending questions (%d)", count)
+	}
+	if d.Status == workflow.PendingReview || d.Status == workflow.ChangesRequested {
+		if d.Metadata("ReviewEscalation") != "" {
+			return "Review limit reached, human input required"
+		}
+		if d.Status == workflow.ChangesRequested {
+			return "Return findings to implementer"
+		}
+		return "Independent review needed"
 	}
 	if d.Status == workflow.WaitingApproval {
 		return "Plan approval"
