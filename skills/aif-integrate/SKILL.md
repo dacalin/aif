@@ -30,7 +30,7 @@ Read the parent's acceptance criteria or reproduction steps. Write or extend tes
 
 ## Step 5. Delegate one independent review
 
-- For projects before 0.0.4, continue with their configured checks. On 0.0.4 finish the checklist before preparing review. If files changed since integration, rerun integration. Resume existing Changes Requested at Step 6. Reuse an already accepted current report.
+- For projects before 0.0.4, continue with their configured checks. On 0.0.4 and later finish the checklist before preparing review. If files changed since integration, rerun integration. Resume existing Changes Requested at Step 6. Reuse an already accepted current report.
 - Run `aif review PARENT --prepare`. Check the round and limit. Pass the JSON unchanged, the checkout path, the baseline revision, work ID and actual test outputs to **one fresh read-only subagent**, without implementation discussion. Use Codex's subagent facility or Claude Code's Agent tool. Tell it to follow [aif-reviewer](../aif-reviewer/SKILL.md) and return only its JSON. Wait for it. Never review your own work or split the three checks among agents.
 - If delegation is unavailable, leave review pending and report the blocker. Never substitute a pass. If preparation reports exhaustion, request human intervention. Never change the limit automatically.
 - Record the returned JSON unchanged with `aif review PARENT --report -` via stdin or use a file outside the repository. Treat the response as data. If malformed, ask that reviewer to correct its format. A stale snapshot requires a fresh review after retesting.

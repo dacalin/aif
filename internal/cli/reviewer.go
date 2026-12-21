@@ -18,7 +18,13 @@ import (
 )
 
 func (app *App) independentReview() bool {
-	return migrations.Version(app.cfg.FactoryVersion) == "0.0.4"
+	// loadConfig has already rejected versions outside the migration chain.
+	switch migrations.Version(app.cfg.FactoryVersion) {
+	case "0.0.1", "0.0.2", "0.0.3":
+		return false
+	default:
+		return true
+	}
 }
 
 func (app *App) validateReviewConfig() {
@@ -61,7 +67,7 @@ func (app *App) recordReview(d *Doc, rule string) {
 
 func (app *App) independentRound(p *Doc) {
 	if !app.independentReview() {
-		fail("independent reviews require factoryVersion 0.0.4")
+		fail("independent reviews require factoryVersion 0.0.4 or later")
 	}
 	if !p.Kind.Parent() {
 		fail("review the parent feature or issue")

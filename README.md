@@ -60,7 +60,7 @@ sh install.sh
 
 For this development workspace with a local Go toolchain, first run `export PATH="$PWD/.tools/go/bin:$PATH"`. To use the development build without installing, add `$PWD/bin` to `PATH` as well.
 
-`make release VERSION=v0.0.4` embeds the supplied label in each binary. The default label is `dev`. The output directory contains the following files.
+`make release VERSION=v0.0.5` embeds the supplied label in each binary. The default label is `dev`. The output directory contains the following files.
 
 | System | x86-64 | ARM64 |
 | --- | --- | --- |
@@ -103,9 +103,9 @@ Component scope combines global rules with the component bindings. Item scope in
 
 ### Upgrade an existing project
 
-Run `aif migrations` for embedded instructions or `aif migrations --json` for the pending guides in order. A missing factoryVersion denotes 0.0.1. The schema version stays at 1. Preview skill upgrades with `aif update --agent both --dry-run` and update your selected clients to install [aif-migrate](skills/aif-migrate/SKILL.md). Ask the agent to run that skill. It reviews customizations, shows a migration plan and waits for approval. Updating skills alone leaves the project version unchanged. The [0.0.2 guide](migrations/v0.0.2/MIGRATION.md) covers legacy rules, approvals, verification and rollback. The [0.0.3 guide](migrations/v0.0.3/MIGRATION.md) covers planning questions and submission. The [0.0.4 guide](migrations/v0.0.4/MIGRATION.md) adds the independent reviewer and its rubrics.
+Run `aif migrations` for embedded instructions or `aif migrations --json` for the pending guides in order. A missing factoryVersion denotes 0.0.1. The schema version stays at 1. Preview skill upgrades with `aif update --agent both --dry-run` and update your selected clients to install [aif-migrate](skills/aif-migrate/SKILL.md). Ask the agent to run that skill. It reviews customizations, shows a migration plan and waits for approval. Updating skills alone leaves the project version unchanged. The [0.0.2 guide](migrations/v0.0.2/MIGRATION.md) covers legacy rules, approvals, verification and rollback. The [0.0.3 guide](migrations/v0.0.3/MIGRATION.md) covers planning questions and submission. The [0.0.4 guide](migrations/v0.0.4/MIGRATION.md) adds the independent reviewer and its rubrics. The [0.0.5 guide](migrations/v0.0.5/MIGRATION.md) checks existing installations, including agent instructions that `aif update` leaves untouched.
 
-For each release add `migrations/vX.Y.Z/MIGRATION.md`, even when no migration is needed. Update the migration target and scaffold together. Test the complete upgrade chain before tagging.
+For every release, copy [the migration template](migrations/TEMPLATE.md) to `migrations/vX.Y.Z/MIGRATION.md`, even for a no-op upgrade. An agent must be able to migrate using the new binary and the consumer checkout alone. Include concrete merge instructions, observable success and failure cases, and recovery steps. Update `migrations.Current`, the scaffold and this project's marker together. Test the complete upgrade chain before tagging. Changes to an older guide reach new binaries only. Already migrated projects need a follow-up guide for any missed actions.
 
 ### Configure tests and rules
 
@@ -113,7 +113,7 @@ Edit `aif/config.yaml` to match your project. The following example assumes Pyth
 
 ```yaml
 version: 1
-factoryVersion: "0.0.4"
+factoryVersion: "0.0.5"
 reviewMaxRounds: 7
 git:
   base: dev

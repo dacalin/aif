@@ -22,15 +22,17 @@ description: Plan and apply pending AI Factory project migrations in order while
 ## Step 3. Apply each approved migration
 
 - Preserve a recoverable copy.
-- Apply one guide at a time.
+- Apply one guide at a time. Follow the embedded instructions for the selected clients. Compare customized templates with a temporary project initialized outside the checkout.
+- Review AGENTS.md and CLAUDE.md explicitly. `aif update` does not edit these files. Merge required instructions once and preserve local guidance.
 - Never overwrite local customizations, discard unknown policies, fabricate evidence or approve an ADR or plan on behalf of the user.
 - Stop and discuss unexpected scope changes.
 
 ## Step 4. Validate the target version
 
 - Stage the target `factoryVersion` in the candidate configuration for validation.
+- Exercise the guide's positive and negative scenarios in an isolated copy. Never submit invented evidence. Report unavailable checks.
 - Run the guide's checks, `aif validate`, `aif check` and project tests.
-- On failure restore the previous version marker and report remediation.
+- On failure restore affected files, the previous version marker and matching executable together and report remediation.
 
 ## Step 5. Report the outcome
 

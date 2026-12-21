@@ -10,3 +10,4 @@
 - The Go rules in `aif/rules/` have their own module.
 - Keep workflow decisions in the domain packages and agent instructions in `skills/`.
 - Record human approval for architecture decisions.
+- Before closure, follow [aif-integrate](skills/aif-integrate/SKILL.md) and delegate a single fresh [aif-reviewer](skills/aif-reviewer/SKILL.md) subagent per round. Return findings to the implementer. Never self-review.
