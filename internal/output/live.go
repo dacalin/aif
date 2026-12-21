@@ -39,9 +39,9 @@ func itemRow(d *workflow.Record, c counts) row {
 		r.progress = fmt.Sprintf("%d/%d", c.done, c.total)
 	}
 	var reasons []string
-	if d.ApprovalNeeded() {
+	if notice := planningNotice(d); notice != "" {
 		r.level = urgent
-		reasons = append(reasons, "Approval needed")
+		reasons = append(reasons, notice)
 	}
 	for _, note := range d.BlockedBy {
 		if worktree.IsConflictNote(note) {
@@ -208,6 +208,9 @@ func (s Screen) Frame(v Snapshot, updated time.Time, refreshErr error) string {
 	if refreshErr != nil {
 		line("STALE  "+refreshErr.Error(), urgent)
 	}
+	if len(t.notices) > 0 && height >= 10 {
+		line(fmt.Sprintf("Attention required (%d)", len(t.notices)), active)
+	}
 	for _, r := range t.notices {
 		if height <= 2 && s.Height >= 6 {
 			break
@@ -267,4 +270,17 @@ func (t tables) draw(width, height int, updated time.Time, line func(string, pri
 		line("", active)
 	}
 	draw("Done tasks", t.done, doneSlots)
+}
+
+func planningNotice(d *workflow.Record) string {
+	if count := d.PendingCount(); count > 0 {
+		return fmt.Sprintf("Pending questions (%d)", count)
+	}
+	if d.Status == workflow.WaitingApproval {
+		return "Plan approval"
+	}
+	if d.ApprovalNeeded() {
+		return "Approval needed"
+	}
+	return ""
 }

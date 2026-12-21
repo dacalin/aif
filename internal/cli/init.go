@@ -30,6 +30,7 @@ func (app *App) initProject(cmd string) {
 	} else if !exists("aif/config.yaml") {
 		fail("run aif init first")
 	}
+	files["aif/components/TEMPLATE.md"] = templates.Text("component.md")
 	addSkills(files, agent)
 	managed := map[string]string{}
 	if exists(manifest) {
@@ -54,7 +55,8 @@ func (app *App) scaffold(files map[string]string) {
 		files["aif/"+area+"/.gitkeep"] = ""
 	}
 	files["aif/rules/go.mod"] = templates.Text("rules.mod")
-	for _, name := range []string{"overview.md", "architecture.md", "rules.md"} {
+
+	for _, name := range []string{"overview.md", "architecture.md"} {
 		files["aif/"+name] = templates.Text(name)
 	}
 }

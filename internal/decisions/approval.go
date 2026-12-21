@@ -22,7 +22,7 @@ func (a Approval) Valid(digest string) bool {
 func New(by, ref, digest string, now time.Time) (Approval, error) {
 	a := Approval{by, ref, now.UTC().Format(time.RFC3339), digest}
 	if !a.Valid(digest) {
-		return Approval{}, fmt.Errorf("approve ADR --by REVIEWER --ref APPROVAL")
+		return Approval{}, fmt.Errorf("approve ID --by REVIEWER --ref APPROVAL")
 	}
 	return a, nil
 }

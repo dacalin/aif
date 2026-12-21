@@ -22,9 +22,14 @@ func TestDocumentationChecklist(t *testing.T) {
 }
 
 func TestScaffolding(t *testing.T) {
-	for _, name := range []string{"feature/plan.md", "issue/investigation.md", "issue/solution.md", "adr.md", "decision.md", "task.md", "architecture.md", "overview.md", "rules.md"} {
+	for _, name := range []string{"feature/plan.md", "issue/investigation.md", "issue/solution.md", "adr.md", "decision.md", "question.md", "task.md", "overview.md"} {
 		if !strings.HasPrefix(Text(name), "#") {
 			t.Errorf("missing Markdown heading in %s", name)
+		}
+	}
+	for _, name := range []string{"architecture.md", "component.md"} {
+		if !strings.HasPrefix(Text(name), "---\nname: ") {
+			t.Fatalf("missing front matter in %s", name)
 		}
 	}
 	if !strings.Contains(Text("instructions.md"), "<!-- aif -->") || !strings.Contains(Text("instructions.md"), "<!-- /aif -->") {

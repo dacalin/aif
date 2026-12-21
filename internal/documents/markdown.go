@@ -72,7 +72,7 @@ func Load(dir string, headersOnly bool) (workflow.Records, error) {
 			defer file.Close()
 			// ADR content participates in the approval fingerprint.
 			var b []byte
-			if headersOnly && area != "adr" {
+			if headersOnly && !needsApprovalBody(area, f.Name()) {
 				b, e = readHeader(file)
 			} else {
 				b, e = io.ReadAll(file)
@@ -102,6 +102,11 @@ func readHeader(r io.Reader) ([]byte, error) {
 	var header bytes.Buffer
 	for {
 		line, err := reader.ReadString('\n')
+		if err == io.EOF && line == "---" {
+			line += "\n"
+			err = nil
+		}
+
 		if err != nil {
 			return nil, fmt.Errorf("expected YAML header up to 16 KiB")
 		}
@@ -115,4 +120,8 @@ func readHeader(r io.Reader) ([]byte, error) {
 			return header.Bytes(), nil
 		}
 	}
+}
+
+func needsApprovalBody(area, name string) bool {
+	return area == "adr" || strings.HasPrefix(name, "decision-")
 }

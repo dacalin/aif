@@ -1,4 +1,5 @@
 version: 1
+factoryVersion: "0.0.3"
 git:
   base: origin/main
 parallelism: 2
@@ -43,7 +44,7 @@ rules:
     events: [task_finish, pre_commit, ci, before_close]
 components:
   workflow:
-    paths: [internal/workflow/**, internal/coverage/**, internal/decisions/**, internal/documents/**, templates/**]
+    paths: [internal/workflow/**, internal/coverage/**, internal/decisions/**, internal/documents/**, templates/**, migrations/**]
     rules: [architecture, contracts]
   rules:
     paths: [internal/rules/**, internal/config/**, aif/rules/**]
@@ -52,5 +53,5 @@ components:
     paths: [cmd/**, internal/cli/**, internal/output/**, internal/git/**, internal/worktree/**, skills/**]
     rules: [architecture, contracts]
 tests:
-  unit: [go, test, -buildvcs=false, ./templates/..., ./internal/..., ./examples/...]
+  unit: [go, test, -buildvcs=false, ./templates/..., ./migrations/..., ./internal/..., ./examples/...]
   integration: [go, test, -buildvcs=false, -count=1, ./cmd/aif]

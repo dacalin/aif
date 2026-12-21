@@ -16,6 +16,7 @@ import (
 	gitclient "ai-factory/internal/git"
 	reporting "ai-factory/internal/output"
 	"ai-factory/internal/workflow"
+	"ai-factory/migrations"
 
 	"gopkg.in/yaml.v3"
 )
@@ -96,10 +97,15 @@ const help = `aif — repository workflows for AI-assisted development
   update [--agent codex|claude|both] [--dry-run]
   new feature|issue NAME [--components a,b] [--worktree]
   task add ID NAME [--after ID,ID]
-  decision add ID NAME | adr add ID NAME | approve ID --by NAME --ref URL
+  decision add ID NAME [--routine] | decision list ID [--pending]
+  decision resolve DECISION --answer TEXT --by NAME --ref REFERENCE
+      [--status Accepted|Rejected|Superseded] [--replacement DECISION]
+  plan submit ID | adr add ID NAME | approve ID --by NAME --ref REFERENCE
   list [--kind task] [--status TODO] [--ready] [--all-worktrees]
-  status [ID] [--current] [--include-merged] | context ID | validate
+  status [ID] [--current] [--include-merged] | validate
       Terminal status refreshes every 5s until Ctrl+C. Redirect or use --json for one snapshot.
+  context [ID] [--component NAME] [--full] [--json] | context --rule NAME [--json]
+  migrations [--json]
   start ID [--worktree] | test unit|integration ID | finish TASK | close ID | reopen ID --reason TEXT
   check [--component NAME] [--rule NAME] [--all] [--list] [--explain]
       Runs all bound Go and command rules. --all includes skill reviews.
@@ -134,6 +140,10 @@ func Run(args []string) (exit int) {
 	cmd := a[0]
 	app.validateCheckOptions(cmd, a)
 	app.validateCommandOptions(cmd)
+	app.validatePlanningArgs(a)
+	if cmd != "context" && app.opt["full"] != "" {
+		fail("--full requires context")
+	}
 	a = append(a, "", "", "")
 	if cmd == "init" || cmd == "update" {
 		app.initProject(cmd)
@@ -146,6 +156,10 @@ func Run(args []string) (exit int) {
 func (app *App) loadConfig() {
 	cfg, err := config.Parse(read("aif/config.yaml"))
 	check(err)
+	if migrations.Version(cfg.FactoryVersion) != migrations.Current {
+		_, err = migrations.Pending(cfg.FactoryVersion)
+		check(err)
+	}
 	app.cfg = cfg
 }
 
@@ -167,9 +181,9 @@ func (app *App) parseArgs(args []string) []string {
 		}
 		k := s[2:]
 		switch k {
-		case "json", "ready", "current", "all-worktrees", "include-merged", "worktree", "dry-run", "explain", "help", "all", "list":
+		case "routine", "pending", "full", "json", "ready", "current", "all-worktrees", "include-merged", "worktree", "dry-run", "explain", "help", "all", "list":
 			app.opt[k] = "yes"
-		case "rule", "agent", "base", "components", "description", "after", "kind", "status", "component", "by", "ref", "reason", "event", "task", "verdict", "evidence":
+		case "answer", "replacement", "rule", "agent", "base", "components", "description", "after", "kind", "status", "component", "by", "ref", "reason", "event", "task", "verdict", "evidence":
 			i++
 			if i >= len(args) {
 				fail("missing --%s value", k)
@@ -183,6 +197,10 @@ func (app *App) parseArgs(args []string) []string {
 }
 
 func (app *App) validateCheckOptions(cmd string, a []string) {
+	if cmd == "context" {
+		app.validateContext(a)
+		return
+	}
 	if cmd == "check" {
 		if len(a) > 1 {
 			fail("unexpected argument %q; use --rule NAME or --component NAME", a[1])
@@ -217,6 +235,9 @@ func (app *App) recoverProject() {
 
 func (app *App) dispatch(cmd string, a []string) {
 	app.loadRecords(cmd)
+	if app.opt["routine"] != "" && !app.planning() {
+		fail("--routine requires factoryVersion 0.0.3")
+	}
 	if cmd == "start" && app.opt["worktree"] != "" {
 		app.startWorktree(a[1])
 		return
@@ -271,7 +292,15 @@ func (app *App) runProject(cmd string, a []string) {
 		check(os.Chdir(tmp))
 	}
 	app.loadConfig()
-	if !contains([]string{"list", "status", "context", "validate", "check"}, cmd) {
+	app.withProject(cmd, a, root)
+}
+
+func (app *App) withProject(cmd string, a []string, root string) {
+	if cmd == "migrations" {
+		app.migrations()
+		return
+	}
+	if !(cmd == "decision" && a[1] == "list") && !contains([]string{"list", "status", "context", "validate", "check"}, cmd) {
 		if e := os.Mkdir("aif/.lock", 0700); e != nil {
 			fail("cannot lock project: %v", e)
 		}
@@ -297,4 +326,13 @@ func (app *App) loadRecords(cmd string) {
 	app.docs, e = documents.Load(".", headersOnly)
 	check(e)
 	check(app.docs.Validate())
+	if app.planning() {
+		check(app.docs.ValidateDecisionTypes())
+	}
+}
+
+func (app *App) validateContext(a []string) {
+	if len(a) > 2 || app.opt["rule"] != "" && (len(a) > 1 || app.opt["component"] != "") || app.opt["list"] != "" || app.opt["all"] != "" {
+		fail("use context [ID] [--component NAME] or context --rule NAME")
+	}
 }

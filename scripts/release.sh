@@ -1,6 +1,9 @@
 #!/bin/sh
 set -eu
 version=${VERSION:-dev}
+case "$version" in
+    v[0-9]*) test -f "migrations/$version/MIGRATION.md" || { echo "Missing migrations/$version/MIGRATION.md" >&2; exit 1; } ;;
+esac
 case "$version" in *[!A-Za-z0-9._+-]*) echo "Invalid VERSION" >&2; exit 1 ;; esac
 mkdir -p dist
 for system in linux darwin windows; do

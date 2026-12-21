@@ -1,3 +1,7 @@
+---
+name: architecture
+description: The CLI coordinates pure workflow decisions, recoverable Markdown storage, Git worktrees and local command, Go and review checks. Keep context and state invocation-local.
+---
 # Architecture
 
 The CLI owns one invocation's options, configuration, work records and report. Domain code handles workflow and approval policies without launching processes, reading files or consulting a model. The design is recorded in [ADR](adr/ADR-organize-go-packages-by-capability-and-isolate-domain-invariants-nld.md).
@@ -31,3 +35,13 @@ Git provides committed records through one tree listing and a batch of blob read
 Interactive status owns a foreground timer for the lifetime of the command. The CLI reloads configuration, records and worktree comparisons on each tick. Reads run sequentially without taking the workflow writer lock. A failed refresh leaves the previous snapshot visible with its timestamp and a warning.
 
 Workflow and worktree code identify the reasons for attention. The output package orders and styles rows for the current terminal size. List, JSON and redirected status queries still produce a single snapshot.
+
+## Project guidance and migrations
+
+The [CLI](components/cli/architecture.md) composes Markdown or JSON from the [workflow records](components/workflow/architecture.md) and [configured rule bindings](components/rules/architecture.md). Default context reads rule summaries. Explicit detail requests load the complete documents. The CLI embeds migration guides and leaves project edits to a reviewed migration.
+
+Human plan approval covers the plan or investigation and issue solution. Completing the documentation checklist does not alter approved scope. See [ADR-versioned-project-guidance-and-human-plan-approval-r4h](adr/ADR-versioned-project-guidance-and-human-plan-approval-r4h.md).
+
+## Planning decisions
+
+The workflow checks recorded answers and the submitted plan before implementation. Question changes invalidate plan approval. Routine notes stay outside the approval digest. Decision and parent edits share a recoverable save. See [ADR-gate-implementation-on-resolved-planning-questions-tjh](adr/ADR-gate-implementation-on-resolved-planning-questions-tjh.md).

@@ -29,6 +29,9 @@ func (m Records) NextTask(id string) TaskID {
 }
 
 func (m Records) ApprovalRequired(id string) error {
+	if err := m.requireAnswers(id); err != nil {
+		return err
+	}
 	for _, d := range m {
 		if d.Kind == ADR && d.Work() == id && !d.Approved() {
 			return fmt.Errorf("human approval required for %s", d.ID)

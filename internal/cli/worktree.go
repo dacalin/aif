@@ -66,6 +66,8 @@ func (app *App) startWorktree(id string) {
 	fresh := dir == ""
 	if fresh {
 		dir = app.createPlanTree(id, key)
+	} else if app.planning() && app.docs[key] != nil {
+		app.requireApprovals(app.docs[key])
 	}
 	defer func() {
 		if r := recover(); r != nil {
@@ -89,8 +91,7 @@ func (app *App) startWorktree(id string) {
 		}
 		check(os.Chdir(dir))
 		app.loadConfig()
-		app.docs = load(".")
-		check(app.docs.Validate())
+		app.loadRecords("start")
 	}
 	if app.docs[id] == nil {
 		fail("%s is missing from existing worktree %s; no files overwritten", id, dir)
@@ -166,7 +167,7 @@ func (app *App) createPlanTree(id, key string) string {
 	if (p.Kind != "feature" && p.Kind != "issue") || p.Status == "Done" {
 		fail("expected an open feature or issue")
 	}
-	check(app.docs.ApprovalRequired(p.ID))
+	app.requireApprovals(p)
 	target(app.docs, app.get(id), p)
 	ref := app.base()
 	if ref == "" {

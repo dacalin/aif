@@ -38,6 +38,7 @@ func TestLiveStatus(t *testing.T) {
 	p := fixture(t)
 	id := strings.Fields(p.cli("new", "feature", "live"))[0]
 	p.cli("task", "add", id, "observe")
+	p.approvePlan(id, "None: local fix")
 	p.cli("start", id)
 	p.edit("aif/config.yaml", "unit: [git, status, --short]", "unit: [git, invalid-command]")
 	p.reject("exit status", "test", "unit", id+"/T-001")

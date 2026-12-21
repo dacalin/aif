@@ -47,14 +47,15 @@ type Coverage struct {
 }
 
 type Config struct {
-	Coverage    *Coverage `yaml:"coverage,omitempty"`
-	Version     int
-	Git         struct{ Base string }
-	Global      []string
-	Rules       map[string]Rule
-	Components  map[string]Component
-	Tests       map[string][]string
-	Parallelism int `yaml:"parallelism,omitempty"`
+	FactoryVersion string    `yaml:"factoryVersion,omitempty"`
+	Coverage       *Coverage `yaml:"coverage,omitempty"`
+	Version        int
+	Git            struct{ Base string }
+	Global         []string
+	Rules          map[string]Rule
+	Components     map[string]Component
+	Tests          map[string][]string
+	Parallelism    int `yaml:"parallelism,omitempty"`
 }
 
 type Component struct{ Paths, Rules []string }

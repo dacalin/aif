@@ -47,7 +47,7 @@ For offline installation set `AIF_DIST_DIR` to a local bundle. It takes preceden
 
 ## Developing AI Factory
 
-This repository uses its own [configuration](aif/config.yaml), [architecture](aif/architecture.md), [checks](aif/rules.md) and [work records](aif/features/). Run `make test check` for Go tests, vet, document validation and the project checks. The [package guide](aif/overview.md) maps each responsibility to its source. Edit [Markdown and YAML templates](templates/) to change the defaults for new projects, then rebuild.
+This repository uses its own [configuration](aif/config.yaml), [architecture](aif/architecture.md), [checks](aif/rules/) and [work records](aif/features/). Run `make test check` for Go tests, vet, document validation and the project checks. The [package guide](aif/overview.md) maps each responsibility to its source. Edit [Markdown and YAML templates](templates/) to change the defaults for new projects, then rebuild.
 
 ## Build from source
 
@@ -60,7 +60,7 @@ sh install.sh
 
 For this development workspace with a local Go toolchain, first run `export PATH="$PWD/.tools/go/bin:$PATH"`. To use the development build without installing, add `$PWD/bin` to `PATH` as well.
 
-`make release VERSION=v1.0.0` embeds the supplied label in each binary. The default label is `dev`. The output directory contains the following files.
+`make release VERSION=v0.0.3` embeds the supplied label in each binary. The default label is `dev`. The output directory contains the following files.
 
 | System | x86-64 | ARM64 |
 | --- | --- | --- |
@@ -86,12 +86,34 @@ Choose `codex` (default), `claude`, `both`, or `none`. Initialization adds missi
 | Codex | `$aif-create-feature Order retry` | `$aif-implement ID` |
 | Claude Code | `/aif-create-feature Order retry` | `/aif-implement ID` |
 
+### Read project context
+
+Run `aif context` before planning. It prints Markdown with the overview, architecture summaries, effective rule arguments and events, test configuration and accepted ADRs. Use `--json` for machine-readable output, including callers that previously used bare `aif context ID` for JSON.
+
+In Markdown, `<document path="aif/overview.md" type="overview" mode="full">` and `</document>` mark the source boundaries. The mode is `summary` or `full`. Headings inside the tags belong to that file. Literal document tags in the source use `&lt;` for the opening angle bracket. These markers help readers distinguish sources in plain text. Markdown viewers can still include embedded headings in their outline.
+
+```sh
+aif context --component orders
+aif context --rule lint
+aif context --full
+aif context "$id" --json
+```
+
+Component scope combines global rules with the component bindings. Item scope includes the parent plan or investigation, solution, selected task, related records and dependencies. Use `--full` for full documents or `--rule NAME` for one complete policy. Context does not execute checks. Keep secrets out of configuration and documents.
+
+### Upgrade an existing project
+
+Run `aif migrations` for embedded instructions or `aif migrations --json` for the pending guides in order. A missing factoryVersion denotes 0.0.1. The schema version stays at 1. Preview skill upgrades with `aif update --agent both --dry-run` and update your selected clients to install [aif-migrate](skills/aif-migrate/SKILL.md). Ask the agent to run that skill. It reviews customizations, shows a migration plan and waits for approval. Updating skills alone leaves the project version unchanged. The [0.0.2 guide](migrations/v0.0.2/MIGRATION.md) covers legacy rules, approvals, verification and rollback. The [0.0.3 guide](migrations/v0.0.3/MIGRATION.md) covers planning questions and submission.
+
+For each release add `migrations/vX.Y.Z/MIGRATION.md`, even when no migration is needed. Update the migration target and scaffold together. Test the complete upgrade chain before tagging.
+
 ### Configure tests and rules
 
 Edit `aif/config.yaml` to match your project. The following example assumes Python tests and the example Go rule copied from [examples/domain-imports](examples/domain-imports) into the consuming project's `aif/rules/domain-imports/`. The rule inspects Go files in domain directories. Omit the rule in a Python-only project or replace it with a parser for the target language.
 
 ```yaml
 version: 1
+factoryVersion: "0.0.3"
 git:
   base: dev
 tests:
@@ -118,13 +140,26 @@ components:
     rules: [domain-imports, lint]
 ```
 
+For each configured component copy `aif/components/TEMPLATE.md` to `aif/components/NAME/architecture.md`. Set the exact name and summarize the responsibility and contracts. Document applicable adapters, APIs, events, topics, persistence, consistency, security and ADR links. Keep a project architecture header with name `architecture`.
+
+Every command and Go rule needs `aif/rules/NAME/RULE.md`. A short rule can consist entirely of the following header. A skill uses its configured source with a matching header and review instructions.
+
+```markdown
+---
+name: lint
+description: Check Python source with Ruff and resolve reported violations.
+---
+```
+
+Bind every rule globally or to a component. Keep configurable limits in YAML. Run `aif validate` after editing bindings or documents.
+
 ## Work through a feature
 
 Use [`aif-implement`](skills/aif-implement/SKILL.md) with a feature or issue ID to work through the whole item. Give it a task ID to stop after that task. The terminal command `aif start` selects work and updates status. The agent writes the code and tests.
 
 | When | Agent action | What the CLI enforces |
 | --- | --- | --- |
-| Start a task | Read the plan and run `aif start ID` | Dependencies, ADR approval and applicable start checks |
+| Start a task | Read the plan and run `aif start ID` | Dependencies, plan and ADR approval and applicable start checks |
 | Implement | Change the code, then write focused unit tests | The agent is responsible for test quality |
 | Test | Run `aif test unit TASK` | Unit suite and configured new-code coverage minimum |
 | Finish | Run `aif finish TASK` | Current unit evidence and required `task_finish` checks |
@@ -139,6 +174,10 @@ The agent skill `aif-create-feature` writes the plan and creates tasks. If you u
 aif new feature "Order retry" --components orders
 # Substitute the printed ID throughout.
 id=F-order-retry-mz1
+# Discuss the plan, write it and complete Architecture impact first.
+aif plan submit "$id"
+# The human reviewer supplies their name and actual review reference.
+aif approve "$id" --by "$reviewer" --ref "$review"
 aif task add "$id" "Define retry contract"
 aif task add "$id" "Handle duplicate orders" --after "$id/T-001"
 aif context "$id" --json
@@ -148,12 +187,31 @@ aif start "$id"
 
 ### Record decisions
 
-Fill in the generated plan, acceptance criteria and task details.
+Show the proposed scope, exclusions, design, risks, acceptance examples and tests to the user. Clarify material uncertainties before implementation. In the Architecture impact section of a feature plan or issue solution, cite each approved ADR for this work or write `None: REASON` with a concrete explanation.
+
+Projects from 0.0.2 onward require recorded approval of the parent before implementation. Scope edits to the plan, investigation or issue solution invalidate that approval. The documentation impact checklist is completed during integration and excluded from the plan digest. Existing archived work remains readable. Reviews are repository evidence and depend on human review of the proposed change.
 
 - For a defect use `aif new issue NAME` and fill in the investigation and solution.
-- Use `aif decision add "$id" NAME` for implementation decisions.
+- Use `aif decision add "$id" NAME --routine` for local technical choices that require no human input on 0.0.3. These notes do not affect approval.
 - Create an architecture decision with `aif adr add "$id" NAME`.
-- A human records approval with `aif approve ADR-ID --by NAME --ref REVIEW-URL`. Changed decision text invalidates the approval. Link the ADR ID in the relevant architecture document.
+- A human records approval with `aif approve ADR-ID --by NAME --ref REVIEW-URL`. Changed decision text invalidates the approval. Use a relative Markdown link to the ADR file in the project or affected component architecture. Keep alternatives and rationale in the ADR.
+
+### Resolve planning questions (0.0.3)
+
+Features and issues begin in **Planning**. Register a question whenever the answer affects requirements, scope or a meaningful trade-off. The entire item enters **Waiting Decision**. The live dashboard highlights the parent in red and lists pending IDs.
+
+```sh
+aif decision add "$id" "Should retries include payment failures?"
+aif decision list "$id" --pending
+# Document context, alternatives, recommendation and consequences.
+# Substitute the actual answer, respondent and reference.
+aif decision resolve "$id/D-001" --answer "$answer" --by "$respondent" --ref "$source"
+aif decision list "$id" --json
+```
+
+The default resolution is `Accepted`. Use `--status Rejected` with a documented resolution, or `--status Superseded --replacement "$id/D-002"` with a reason. The replacement must be another question on the same item. Unresolved replacements block the original. AIF records the answer in the Decision section with reviewer, reference and time in the header. References are free text. The CLI cannot authenticate the respondent or judge the answer.
+
+After all answers are recorded, update the plan in **Planning**. Run `aif plan submit "$id"` to enter **Waiting Approval**. A human approves the exact submission with `aif approve`. New work then enters **TODO**. If work had already started, approval restores the phase derived from its tasks. A submission replaces earlier approval. Changes to a question or answer require recording the resolution again. A new question pauses all tasks until the plan is resubmitted and approved. The gate covers direct task starts, worktrees, tests, finish and close.
 
 ### Test and finish each task
 
@@ -245,7 +303,7 @@ Worktree creation uses the committed base, creates a sibling checkout and prints
 
 The implementation skill was renamed from `aif-start` to `aif-implement`. Run `aif update --agent both --dry-run` to preview the migration. On update, the CLI retires unchanged managed copies of the old skill and preserves customized copies.
 
-All eight built-in skills live in [skills/](skills/). Each `skills/aif-<name>/SKILL.md` is the complete file installed for Codex and Claude Code, including its YAML header. Edit the Markdown directly and run `make build test` to embed changes in the standalone binary. In a consumer repository, preview changes with `aif update --agent both --dry-run` and apply them with `aif update --agent both`. Locally edited templates are preserved.
+All nine built-in skills live in [skills/](skills/). Each `skills/aif-<name>/SKILL.md` is the complete file installed for Codex and Claude Code, including its YAML header. Edit the Markdown directly and run `make build test` to embed changes in the standalone binary. In a consumer repository, preview changes with `aif update --agent both --dry-run` and apply them with `aif update --agent both`. Locally edited templates are preserved.
 
 ## Discover and create rules
 

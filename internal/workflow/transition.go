@@ -154,7 +154,9 @@ func (m Records) Reopen(p, d *Record, reason string) ([]*Record, error) {
 	if d != p {
 		changed = append(changed, reopenTasks(d, item.Tasks)...)
 	}
-	p.Status = m.Phase(p.ID)
+	if !p.Status.PlanningStage() {
+		p.Status = m.Phase(p.ID)
+	}
 	return append(changed, p), nil
 }
 

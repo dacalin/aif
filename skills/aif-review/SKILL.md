@@ -5,10 +5,21 @@ description: Review the current work against the requested skill rubric in aif/c
 
 # Review the current work
 
-1. Find the requested skill rubric in `aif/config.yaml`.
-2. Inspect the actual changes against the rubric.
-3. Record concrete evidence with `aif review ID RULE --verdict pass|fail --evidence TEXT`. Choose either `pass` or `fail`.
-4. Report findings and rerun the pending check.
+## Step 1. Find the review rubric
+
+Read `aif context ID` and `aif context --rule RULE`. Find the requested skill rubric in `aif/config.yaml`.
+
+## Step 2. Inspect the changes
+
+Inspect the actual changes against the rubric.
+
+## Step 3. Record the verdict and evidence
+
+Record concrete evidence with `aif review ID RULE --verdict pass|fail --evidence TEXT`. Choose either `pass` or `fail`.
+
+## Step 4. Report findings and rerun the check
+
+Share the findings with the user, then rerun the pending check.
 
 Human ADR approval is separate.
 

@@ -65,6 +65,9 @@ func (app *App) newItem(kind, name string) {
 	}
 	dir := filepath.Join("aif", kind+"s", "open", id)
 	d := app.create(kind, id, name, filepath.Join(dir, file), templates.Text(kind+"/"+file))
+	if app.planning() {
+		d.Status = workflow.Planning
+	}
 	if kind == "issue" {
 		s := app.create("solution", id+"/solution", "Solution", filepath.Join(dir, "solution.md"), templates.Text("issue/solution.md"))
 		save(s, d)
@@ -75,6 +78,7 @@ func (app *App) newItem(kind, name string) {
 }
 
 func (app *App) audit() {
+	app.validateGuides()
 	for _, d := range app.docs {
 		if d.Kind == "adr" && d.Status == "Accepted" && !d.Approved() {
 			fail("stale approval for %s", d.ID)
@@ -107,6 +111,10 @@ func (app *App) documentation(p *Doc, live bool) {
 func (app *App) workflow(cmd, id, arg, name string) {
 	if cmd == "new" {
 		app.newItem(id, arg)
+		return
+	}
+	if cmd == "plan" || cmd == "decision" && id != "add" {
+		app.planningCommand(cmd, id, arg)
 		return
 	}
 	if cmd == "task" || cmd == "decision" || cmd == "adr" {
@@ -148,6 +156,20 @@ func (app *App) newID(kind, name string) string {
 }
 
 func (app *App) auditParent(d *Doc) {
+	if app.planning() && d.Status.PlanningStage() {
+		if strings.Contains(d.Path, "/done/") {
+			fail("planning item must be open")
+		}
+		check(app.docs.CheckPlanning(d))
+		return
+	}
+	if app.modern() && (d.Metadata("PlanDigest") != "" || d.Status != workflow.Done && (app.planning() || d.Status != workflow.TODO)) {
+		check(app.docs.RequirePlan(d))
+	}
+	app.auditPhase(d)
+}
+
+func (app *App) auditPhase(d *Doc) {
 	if d.Status == "Done" {
 		if !d.Evidence("Integration").Passed() {
 			fail("missing test evidence for %s", d.ID)
@@ -164,9 +186,15 @@ func (app *App) auditParent(d *Doc) {
 
 func (app *App) architectureLinked(a *Doc, live bool) bool {
 	found := false
-	paths, _ := filepath.Glob("aif/components/*/architecture.md")
+	var paths []string
+	for _, component := range a.Components {
+		paths = append(paths, guidePath("components", component, "architecture.md"))
+	}
+	if len(paths) == 0 {
+		paths, _ = filepath.Glob("aif/components/*/architecture.md")
+	}
 	for _, file := range append(paths, "aif/architecture.md") {
-		if !exists(file) || !strings.Contains(string(read(file)), a.ID) {
+		if !exists(file) || !linksADR(file, a, app.modern() && app.docs[a.Work()].Metadata("PlanDigest") != "") {
 			continue
 		}
 		if live && app.base() != "" {
@@ -188,6 +216,17 @@ func (app *App) addChild(cmd, id, arg, name string) {
 	if (p.Kind != "feature" && p.Kind != "issue") || p.Status == "Done" {
 		fail("expected open feature or issue")
 	}
+	d := app.createChild(cmd, p, name)
+	if cmd == "decision" && app.planning() {
+		app.addDecision(d, p)
+	} else {
+		app.attachChild(d, p)
+	}
+	save(d, p)
+	app.show(d)
+}
+
+func (app *App) createChild(cmd string, p *Doc, name string) *Doc {
 	n := len(app.docs.Children(p.ID, workflow.Kind(cmd))) + 1
 	key := fmt.Sprintf("%s/%s-%03d", p.ID, strings.ToUpper(cmd[:1]), n)
 	path := filepath.Join(filepath.Dir(p.Path), fmt.Sprintf("%s-%03d.md", cmd, n))
@@ -205,7 +244,16 @@ func (app *App) addChild(cmd, id, arg, name string) {
 	if len(d.Components) == 0 {
 		d.Components = p.Components
 	}
+	return d
+}
+
+func (app *App) attachChild(d, p *Doc) {
+	cmd := string(d.Kind)
 	if cmd == "adr" {
+		if app.planning() && p.Status == workflow.WaitingApproval {
+			p.Status = workflow.Planning
+			delete(p.Extra, "SubmittedDigest")
+		}
 		d.Extra["Work"] = p.ID
 	}
 	if cmd == "task" {
@@ -214,18 +262,35 @@ func (app *App) addChild(cmd, id, arg, name string) {
 	}
 	delete(p.Extra, "UnitCoverage")
 	delete(p.Extra, "Integration")
-	p.Status = app.docs.Phase(p.ID)
-	save(d, p)
-	app.show(d)
+	if !p.Status.PlanningStage() {
+		p.Status = app.docs.Phase(p.ID)
+	}
 }
 
 func (app *App) approve(d *Doc) {
-	if d.Kind != "adr" || app.opt["by"] == "" || app.opt["ref"] == "" {
-		fail("approve ADR --by REVIEWER --ref APPROVAL")
+	digest := d.ApprovalDigest()
+	if d.Kind.Parent() && d.Status != workflow.Done {
+		check(app.docs.ApprovalRequired(d.ID))
+		var err error
+		digest, err = app.docs.PlanDigest(d)
+		check(err)
+		if app.planning() && (d.Status != workflow.WaitingApproval || d.Metadata("SubmittedDigest") != digest) {
+			fail("missing or stale submission, run aif plan submit %s before approval", d.ID)
+		}
+	} else if d.Kind != workflow.ADR {
+		fail("expected an ADR or open feature or issue")
 	}
-	approval, e := decisions.New(app.opt["by"], app.opt["ref"], d.ApprovalDigest(), time.Now())
-	check(e)
-	d.Approve(approval)
+	approval, err := decisions.New(app.opt["by"], app.opt["ref"], digest, time.Now())
+	check(err)
+	if d.Kind == workflow.ADR {
+		d.Approve(approval)
+	} else {
+		d.ApprovePlan(approval)
+		if app.planning() {
+			d.Status = app.docs.Phase(d.ID)
+			delete(d.Extra, "SubmittedDigest")
+		}
+	}
 	save(d)
 	app.show(d)
 }
@@ -330,7 +395,23 @@ func (app *App) prepareTransition(cmd, arg string, d *Doc) *Doc {
 		return nil
 	}
 	if cmd != "reopen" {
-		check(app.docs.ApprovalRequired(p.ID))
+		app.requireApprovals(p)
 	}
 	return p
+}
+
+func (app *App) requireApprovals(p *Doc) {
+	check(app.docs.ApprovalRequired(p.ID))
+	if app.modern() {
+		check(app.docs.RequirePlan(p))
+	}
+}
+
+func linksADR(file string, a *Doc, strict bool) bool {
+	text := string(read(file))
+	if !strict {
+		return strings.Contains(text, a.ID)
+	}
+	target, err := filepath.Rel(filepath.Dir(file), a.Path)
+	return err == nil && strings.Contains(text, "]("+filepath.ToSlash(target)+")")
 }

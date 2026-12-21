@@ -8,6 +8,10 @@ import (
 func (m Records) Validate() error {
 	blocked := map[string][]string{}
 	for _, a := range m.Sorted() {
+		if a.Question() && !m.Resolved(a) {
+			id := Parent(a.ID)
+			blocked[id] = append(blocked[id], a.ID)
+		}
 		if a.Kind == ADR && !a.Approved() {
 			blocked[a.Work()] = append(blocked[a.Work()], a.ID)
 		}
@@ -62,7 +66,7 @@ func (m Records) validateTask(d *Record, blocked map[string][]string) error {
 		return fmt.Errorf("%s: incomplete dependencies", d.Path)
 	}
 	d.BlockedBy = append(d.BlockedBy, blocked[p.ID]...)
-	d.Ready = d.Status == TODO && len(d.BlockedBy) == 0
+	d.Ready = !p.Status.PlanningStage() && d.Status == TODO && len(d.BlockedBy) == 0
 	return nil
 }
 
@@ -78,9 +82,40 @@ func (m Records) validateParent(d *Record, blocked map[string][]string) error {
 			return fmt.Errorf("%s: unknown work item", d.Path)
 		}
 	}
+	if d.Kind.Parent() {
+		d.BlockedBy = append(d.BlockedBy, blocked[d.ID]...)
+	}
+	if d.Question() {
+		return m.validateQuestion(d)
+	}
 	if d.Kind == "task" {
 		return m.validateTask(d, blocked)
+	}
+	return nil
+}
 
+func (m Records) validateQuestion(d *Record) error {
+	p := m[Parent(d.ID)]
+	if p == nil || !p.Kind.Parent() || filepath.Dir(p.Path) != filepath.Dir(d.Path) {
+		return fmt.Errorf("invalid question parent for %s", d.ID)
+	}
+	return nil
+}
+
+// ValidateDecisionTypes prevents open legacy questions from silently becoming notes.
+func (m Records) ValidateDecisionTypes() error {
+	for _, d := range m {
+		if d.Kind != Decision {
+			continue
+		}
+		p := m[Parent(d.ID)]
+		if p == nil || p.Status == Done {
+			continue
+		}
+		if d.Question() || d.Status == Accepted && (d.Metadata("DecisionType") == "routine" || d.Metadata("DecisionType") == "") {
+			continue
+		}
+		return fmt.Errorf("classify %s as a planning question or accepted routine decision before migration", d.ID)
 	}
 	return nil
 }

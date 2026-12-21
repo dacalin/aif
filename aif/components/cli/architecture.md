@@ -1,0 +1,31 @@
+---
+name: cli
+description: >-
+  Coordinate shell commands, terminal views, Git worktrees, project setup and agent handoffs. Preserve command syntax and machine-readable contracts.
+---
+# cli
+
+## Inbound adapters
+
+The aif executable accepts arguments, project paths, flags, signals and Git checkout state. Status reads terminal dimensions.
+
+## Outbound adapters
+
+Writes Markdown, tables or JSON to stdout and errors to stderr. Returns nonzero on failure. Invokes Git, Go and configured suites. Status refreshes every five seconds.
+
+## Persistence and contracts
+
+Decision and plan commands expose open questions, capture answers with references and submit plans. The dashboard highlights waiting parents.
+
+Uses a checkout lock for workflow writers, the skills manifest for safe updates and Git metadata for worktree handoffs. Keep stdout machine-readable in JSON mode. See the [CLI reference](../../../README.md).
+
+## Development conventions
+
+- Keep the entry point small.
+- Preserve existing command syntax and machine-readable fields.
+- Exercise new behavior using temporary consumer repositories.
+- Retain the origin of worktree conflicts and never merge or remove checkouts implicitly.
+
+## Accepted ADRs
+
+[Package boundaries](../../adr/ADR-organize-go-packages-by-capability-and-isolate-domain-invariants-nld.md) and [versioned guidance](../../adr/ADR-versioned-project-guidance-and-human-plan-approval-r4h.md).

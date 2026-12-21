@@ -10,8 +10,17 @@ This project builds the `aif` CLI and uses it to track changes. The executable s
 | User interface | [cli](../internal/cli/), [output](../internal/output/) | Invocation state, coordination and reports |
 | Git | [git](../internal/git/), [worktree](../internal/worktree/) | Changed paths, source fingerprints and combined status |
 
+Resolve material questions with the user before submitting a feature or issue plan for approval. See [planning questions](../README.md#resolve-planning-questions-003).
+
 ## Before handoff
 
 - Run `make test check` before handoff.
-- Inspect the active work with `bin/aif status`.
-- Read [architecture](architecture.md), [rules](rules.md) and the component notes before editing.
+- Inspect the active work with `bin/aif status --json`.
+- Read [architecture](architecture.md), the rules in `bin/aif context` and the component notes before editing.
+
+## Development conventions
+
+- Keep external side effects in adapters. The entry point may expose the linker-supplied build version.
+- Review template changes with both new projects and existing checkouts.
+- Preserve locally edited skills and historical decisions.
+- Keep rules and templates usable offline after dependencies are installed.

@@ -81,6 +81,7 @@ func TestWorkflow(t *testing.T) {
 	p.cli("task", "add", id, "repair")
 	p.reject("invalid dependency", "task", "add", id, "bad", "--after", id+"/T-003")
 	p.cli("task", "add", id, "verify", "--after", task)
+	p.approvePlan(id, "None: internal behavior only")
 	p.reject("blocked", "start", id+"/T-002")
 	p.cli("start", id)
 	p.reject("unit tests", "finish", task)
@@ -222,6 +223,7 @@ func TestStartWorktree(t *testing.T) {
 			p.cli("task", "add", id, "Handle duplicates", "--after", task)
 			adr := strings.Fields(p.cli("adr", "add", id, "Contract"))[0]
 			p.cli("approve", adr, "--by", "Reviewer", "--ref", "PR-1")
+			p.approvePlan(id, adr)
 			if committed {
 				p.commit()
 			}
@@ -263,6 +265,7 @@ func TestStartWorktree(t *testing.T) {
 func TestStartWorktreeGuards(t *testing.T) {
 	p := fixture(t)
 	id := strings.Fields(p.cli("new", "issue", "Double charge"))[0]
+	p.approvePlan(id, "None: local fix")
 	p.reject("no ready tasks", "start", id, "--worktree")
 	p.cli("task", "add", id, "one")
 	p.cli("task", "add", id, "two", "--after", id+"/T-001")

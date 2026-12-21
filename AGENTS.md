@@ -1,7 +1,7 @@
 # Working on AI Factory
 
-1. Read the [overview](aif/overview.md), [architecture](aif/architecture.md) and [development rules](aif/rules.md).
-2. Check tracked work with `bin/aif status` and `bin/aif context ID --json`.
+1. Read `bin/aif context`, the [overview](aif/overview.md), [architecture](aif/architecture.md) and applicable rule details with `bin/aif context --rule NAME`.
+2. Check tracked work with `bin/aif status --json` and `bin/aif context ID`.
 3. Refresh the CLI with `make build`.
 4. Run `make test check` before handoff.
 

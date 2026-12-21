@@ -124,3 +124,21 @@ func (q Scope) manualNames(c config.Config, names []string) ([]string, error) {
 	}
 	return names, nil
 }
+
+// ForContext returns global and scoped bindings, including reviews, without
+// executing checks or filtering by an individual event.
+func ForContext(c config.Config, components []string, name string) ([]Check, error) {
+	if name == "" {
+		scoped := make(map[string]config.Component)
+		for _, key := range components {
+			comp, ok := c.Components[key]
+			if !ok {
+				return nil, fmt.Errorf("undefined component %s", key)
+			}
+			scoped[key] = comp
+		}
+		c.Components = scoped
+	}
+	checks, _, err := Select(c, Scope{Event: config.Manual, All: true, Name: name})
+	return checks, err
+}

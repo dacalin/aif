@@ -27,3 +27,15 @@ func (d *Record) TestFailure() string {
 	}
 	return ""
 }
+
+func (d *Record) PendingCount() int {
+	n := 0
+	if d.Kind.Parent() {
+		for _, id := range d.BlockedBy {
+			if strings.HasPrefix(id, d.ID+"/D-") {
+				n++
+			}
+		}
+	}
+	return n
+}

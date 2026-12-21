@@ -3,7 +3,6 @@ package cli
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 
 	"ai-factory/internal/documents"
 	gitclient "ai-factory/internal/git"
@@ -87,27 +86,6 @@ func (app *App) snapshot(cmd, id string) reporting.Snapshot {
 		}
 	}
 	return reporting.Snapshot{Base: base, Ref: ref, Trees: ws, Items: items, Filtered: filtered, IncludeMerged: app.opt["include-merged"] != ""}
-}
-
-func (app *App) showContext(id string) {
-	d := app.get(id)
-	p := app.get(parent(id))
-	var related []*Doc
-	for _, x := range app.docs.Sorted() {
-		if parent(x.ID) == p.ID || x.Work() == p.ID {
-			related = append(related, x)
-		}
-	}
-	paths := []string{"aif/overview.md", "aif/architecture.md", "aif/rules.md"}
-	for _, c := range d.Components {
-		for _, f := range []string{"architecture.md", "rules.md"} {
-			path := filepath.Join("aif", "components", c, f)
-			if exists(path) {
-				paths = append(paths, path)
-			}
-		}
-	}
-	output(map[string]any{"item": d, "related": related, "documentation": paths, "config": "aif/config.yaml"})
 }
 
 func (app *App) matchesQuery(d *Doc, id string) bool {

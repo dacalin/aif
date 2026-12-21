@@ -112,3 +112,16 @@ func TestTableSpacing(t *testing.T) {
 		}
 	}
 }
+
+func TestPlanningAlerts(t *testing.T) {
+	v := Snapshot{Filtered: []*workflow.Record{
+		{ID: "F-one", Kind: workflow.Feature, Status: workflow.WaitingDecision, BlockedBy: []string{"F-one/D-001"}},
+		{ID: "I-two", Kind: workflow.Issue, Status: workflow.WaitingApproval},
+	}}
+	frame := (Screen{160, 24, true}).Frame(v, time.Now(), nil)
+	for _, want := range []string{"Attention required (2)", "Pending questions (1)", "F-one/D-001", "Plan approval", "\x1b[97;41mF-one", "\x1b[97;41mI-two"} {
+		if !strings.Contains(frame, want) {
+			t.Fatalf("missing %q in %q", want, frame)
+		}
+	}
+}
