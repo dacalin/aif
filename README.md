@@ -103,7 +103,7 @@ Component scope combines global rules with the component bindings. Item scope in
 
 ### Upgrade an existing project
 
-Run `aif migrations` for embedded instructions or `aif migrations --json` for the pending guides in order. A missing factoryVersion denotes 0.0.1. The schema version stays at 1. Preview skill upgrades with `aif update --agent both --dry-run` and update your selected clients to install [aif-migrate](skills/aif-migrate/SKILL.md). Ask the agent to run that skill. It reviews customizations, shows a migration plan and waits for approval. Updating skills alone leaves the project version unchanged. The [0.0.2 guide](migrations/v0.0.2/MIGRATION.md) covers legacy rules, approvals, verification and rollback. The [0.0.3 guide](migrations/v0.0.3/MIGRATION.md) covers planning questions and submission. The [0.0.4 guide](migrations/v0.0.4/MIGRATION.md) adds the independent reviewer and its rubrics. The [0.0.5 guide](migrations/v0.0.5/MIGRATION.md) checks existing installations, including agent instructions that `aif update` leaves untouched.
+Run `aif migrations` for embedded instructions or `aif migrations --json` for the pending guides in order. A missing factoryVersion denotes 0.0.1. The schema version stays at 1. Preview skill upgrades with `aif update --agent both --dry-run` and update your selected clients to install [aif-migrate](skills/aif-migrate/SKILL.md). Ask the agent to run that skill. It reviews customizations, shows a migration plan and waits for approval. Updating skills alone leaves the project version unchanged. The [0.0.2 guide](migrations/v0.0.2/MIGRATION.md) covers legacy rules, approvals, verification and rollback. The [0.0.3 guide](migrations/v0.0.3/MIGRATION.md) covers planning questions and submission. The [0.0.4 guide](migrations/v0.0.4/MIGRATION.md) adds the independent reviewer and its rubrics. The [0.0.5 guide](migrations/v0.0.5/MIGRATION.md) checks existing installations, including agent instructions that `aif update` leaves untouched. The [0.0.6 guide](migrations/v0.0.6/MIGRATION.md) adds follow-up tracking and prevention analysis.
 
 For every release, copy [the migration template](migrations/TEMPLATE.md) to `migrations/vX.Y.Z/MIGRATION.md`, even for a no-op upgrade. An agent must be able to migrate using the new binary and the consumer checkout alone. Include concrete merge instructions, observable success and failure cases, and recovery steps. Update `migrations.Current`, the scaffold and this project's marker together. Test the complete upgrade chain before tagging. Changes to an older guide reach new binaries only. Already migrated projects need a follow-up guide for any missed actions.
 
@@ -113,7 +113,7 @@ Edit `aif/config.yaml` to match your project. The following example assumes Pyth
 
 ```yaml
 version: 1
-factoryVersion: "0.0.5"
+factoryVersion: "0.0.6"
 reviewMaxRounds: 7
 git:
   base: dev
@@ -306,7 +306,9 @@ aif status --current
 aif list --all-worktrees --component orders --json
 ```
 
-In an interactive terminal, `aif status` refreshes every five seconds. Press **Ctrl+C** to return to the shell. The header shows overall task progress and the number of alerts. **Open tasks** lists unfinished tasks first, with alerts at the top. **Done tasks** shows up to ten matching tasks, newest completion first. Each table shows its last successful refresh time in local time. Approval, worktree and other non-task alerts appear above the tables.
+In an interactive terminal, `aif status` refreshes every five seconds. Press **Ctrl+C** to return to the shell. The header shows overall task progress and the number of alerts. **Features & issues** shows open parents from planning until closure, even when every task is done. It shows progress and the latest recorded activity. Integration is ready after the last task, in progress while the checkout marks that parent as running, and has no recorded result if a pending run lost its marker. Pending Review covers both waiting and active review because delegation is external. Round numbers use the configured limit. A passed review stays visible until closure. These rows do not count as tasks.
+
+**Open tasks** lists unfinished tasks with alerts at the top. **Done tasks** shows up to ten matching tasks, newest completion first. Each table shows its last successful refresh time in local time. Parent alerts appear in the parent table. Other notices, including worktree conflicts, appear above the tables.
 
 `aif finish` records a UTC `CompletedAt` timestamp. Reopening a task clears it for that task and its reopened dependents. For older tasks, status estimates completion order from file modification times when available. Ties use task ID. If a refresh fails, the last view stays visible with a stale warning until a read succeeds.
 
@@ -318,11 +320,17 @@ If the screen is too small, use `aif status ID` to focus on one item or `aif lis
 
 Worktree creation uses the committed base, creates a sibling checkout and prints its path. Open the agent there to implement the work. The dashboard compares each local checkout to its merge base and shows divergent records as conflicts. Clean integrated checkouts are hidden in the terminal. Inspect unconfirmed branches manually, especially after squash merges. Remove a linked checkout with `git worktree remove PATH` only after verifying integration and checking for local changes.
 
+## Follow-up corrections
+
+Ask for a correction in plain language. The agent checks the original task and approved scope before editing, even for one line. For example, a missed lint violation in completed work can reopen the original task with `aif reopen ID/T-001 --reason "Fix missed Ruff B008 violation"`. The agent retests affected tasks, revisits documentation and repeats integration and independent review once all tasks are done. New requirements go through planning and approval. Questions alone need no task.
+
+The agent records the cause, possible prevention and outcome in the task. It may recommend a change to an existing check, documentation or agent instructions. Applying that recommendation requires separate approval. This workflow relies on agent instructions. Git and CI do not automatically block untracked edits.
+
 ## Skill templates
 
 The implementation skill was renamed from `aif-start` to `aif-implement`. Run `aif update --agent both --dry-run` to preview the migration. On update, the CLI retires unchanged managed copies of the old skill and preserves customized copies.
 
-All ten built-in skills live in [skills/](skills/). Each `skills/aif-<name>/SKILL.md` is the complete file installed for Codex and Claude Code, including its YAML header. Edit the Markdown directly and run `make build test` to embed changes in the standalone binary. In a consumer repository, preview changes with `aif update --agent both --dry-run` and apply them with `aif update --agent both`. Locally edited templates are preserved.
+The built-in skills live in [skills/](skills/). Each `skills/aif-<name>/SKILL.md` is the complete file installed for Codex and Claude Code, including its YAML header. Edit the Markdown directly and run `make build test` to embed changes in the standalone binary. In a consumer repository, preview changes with `aif update --agent both --dry-run` and apply them with `aif update --agent both`. Locally edited templates are preserved.
 
 ## Discover and create rules
 
@@ -330,6 +338,7 @@ Use the following skills in an agent session. Existing projects can preview the 
 
 | Intent | Codex | Claude Code |
 | --- | --- | --- |
+| Analyze a user correction | `$aif-learn` | `/aif-learn` |
 | Identify missing checks from repository evidence | `$aif-suggest-rules` | `/aif-suggest-rules` |
 | Turn a policy or selected suggestion into a rule | `$aif-create-rule` | `/aif-create-rule` |
 | Request a review rubric specifically | `$aif-create-review` | `/aif-create-review` |
@@ -401,7 +410,7 @@ The default is sequential. To run independent checks concurrently, set `parallel
 If a multi-file transition stops midway, recover only operations you recognize in a trusted checkout.
 
 1. Inspect `aif/.pending.json` and the affected files.
-2. Ensure no writer is running and remove a stale empty `aif/.lock` directory if necessary.
+2. Ensure no writer is running before removing a stale `aif/.lock/integration` marker and the empty `aif/.lock` directory.
 3. Run `aif recover --dry-run` to check the stored paths and hashes.
 4. Run `aif recover` to resume the pending writes and archive move.
 
@@ -409,6 +418,6 @@ Recovery refuses conflicting edits. Preserve any manual changes before resolving
 
 ## First iteration limits
 
-Approval names and review evidence are repository records. Use protected reviews in your Git host to authenticate reviewers. Documentation checks validate checklist completion and ADR references. Human review still determines accuracy. Test commands are project-wide. The terminal reads local worktrees only. A crashed writer can leave `aif/.lock` behind. Verify no writer is active before removing the empty lock directory.
+Approval names and review evidence are repository records. Use protected reviews in your Git host to authenticate reviewers. Documentation checks validate checklist completion and ADR references. Human review still determines accuracy. Test commands are project-wide. The terminal reads local worktrees only. A crashed writer can leave `aif/.lock` behind. A crashed integration command may leave its temporary parent ID there. Follow the recovery steps above.
 
 See the [design and roadmap](docs/ai-factory-plan.md) for proposed extensions.

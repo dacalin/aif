@@ -68,8 +68,8 @@ func itemRow(d *workflow.Record, c counts) row {
 const recentLimit = 10
 
 type tables struct {
-	open, done, notices []row
-	alerts, totalDone   int
+	parents, open, done, notices []row
+	alerts, totalDone            int
 }
 
 func (v Snapshot) tables() tables {
@@ -77,6 +77,10 @@ func (v Snapshot) tables() tables {
 	progress := taskProgress(v.Items)
 	for _, d := range v.Filtered {
 		r := itemRow(d, progress[workflow.Parent(d.ID)])
+		if d.Kind.Parent() && d.Status != workflow.Done {
+			t.parents = append(t.parents, v.parentRow(d, r))
+			continue
+		}
 		if d.Kind != workflow.Task {
 			if r.level <= failed {
 				t.notices = append(t.notices, r)
@@ -102,6 +106,7 @@ func (v Snapshot) tables() tables {
 		return a.completed.After(b.completed)
 	})
 	t.done = t.done[:min(len(t.done), recentLimit)]
+	sort.SliceStable(t.parents, func(i, j int) bool { return t.parents[i].level < t.parents[j].level })
 	sort.SliceStable(t.open, func(i, j int) bool { return t.open[i].level < t.open[j].level })
 	t.addNotices(v.Trees)
 	return t
@@ -113,7 +118,7 @@ func (t *tables) addNotices(trees []worktree.Tree) {
 			t.notices = append(t.notices, row{level: urgent, id: "worktree", branch: w.Branch, status: w.State, name: w.Path, note: w.State})
 		}
 	}
-	for _, group := range [][]row{t.open, t.done, t.notices} {
+	for _, group := range [][]row{t.parents, t.open, t.done, t.notices} {
 		for _, r := range group {
 			if r.level <= failed {
 				t.alerts++
@@ -136,16 +141,23 @@ func cell(s string, width int) string {
 	return s + strings.Repeat(" ", max(0, width-runewidth.StringWidth(s)))
 }
 
+func shortID(raw string, width int) string {
+	label := safe(raw)
+	size := runewidth.StringWidth(label)
+	if size <= width {
+		return label
+	}
+	tail := min(9, width/2)
+	return runewidth.Truncate(label, width-tail, "…") + runewidth.TruncateLeft(label, size-tail, "")
+}
+
 func (r row) line(width int) string {
 	// Put actionable text first on compact displays.
 	if width < 72 {
 		return strings.TrimSpace(strings.Join([]string{r.note, r.id, r.status, r.progress, r.branch, r.name}, " "))
 	}
 	id := min(42, width/4)
-	label := safe(r.id)
-	if runewidth.StringWidth(label) > id {
-		label = runewidth.Truncate(label, id-9, "…") + runewidth.TruncateLeft(label, runewidth.StringWidth(label)-9, "")
-	}
+	label := shortID(r.id, id)
 	left := cell(label, id) + "  " + cell(r.status, 18) + "  " + cell(r.progress, 5) + "  "
 	if width >= 105 {
 		left += cell(r.branch, 14) + "  "
@@ -217,6 +229,7 @@ func (s Screen) Frame(v Snapshot, updated time.Time, refreshErr error) string {
 		}
 		line(r.line(width), r.level)
 	}
+	t.drawParents(width, height, updated, line)
 	t.draw(width, height, updated, line)
 	b.WriteString("\x1b[J")
 	return b.String()
@@ -236,15 +249,7 @@ func (t tables) draw(width, height int, updated time.Time, line func(string, pri
 	// Spend only spare rows on whitespace. The gap between tables comes first.
 	spare := slots - openSlots - doneSlots
 	draw := func(title string, rows []row, n int) {
-		count := fmt.Sprint(len(rows))
-		if n < len(rows) {
-			count = fmt.Sprintf("%d of %d", n, len(rows))
-		}
-		label := fmt.Sprintf("%s (%s)  Last updated at %s", title, count, updated.Format("15:04:05"))
-		if width < 48 {
-			label = title + "  " + updated.Format("15:04:05")
-		}
-		line(label+"  "+strings.Repeat("─", max(0, width-len(label)-2)), active)
+		line(sectionTitle(title, rows, n, width, updated), active)
 		if headings {
 			line((row{id: "ID", status: "STATUS", progress: "TASKS", branch: "BRANCH", name: "NOTES / NAME"}).line(width), active)
 			if spare >= 4 {
@@ -292,4 +297,16 @@ func planningNotice(d *workflow.Record) string {
 		return "Approval needed"
 	}
 	return ""
+}
+
+func sectionTitle(title string, rows []row, n, width int, updated time.Time) string {
+	count := fmt.Sprint(len(rows))
+	if n < len(rows) {
+		count = fmt.Sprintf("%d of %d", n, len(rows))
+	}
+	label := fmt.Sprintf("%s (%s)  Last updated at %s", title, count, updated.Format("15:04:05"))
+	if width < 48 {
+		label = title + "  " + updated.Format("15:04:05")
+	}
+	return label + "  " + strings.Repeat("─", max(0, width-len(label)-2))
 }

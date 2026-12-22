@@ -36,3 +36,22 @@ func TestScaffolding(t *testing.T) {
 		t.Fatal("missing instruction block delimiters")
 	}
 }
+
+func TestScaffoldingFollowUp(t *testing.T) {
+	body := Text("task.md")
+	if strings.Count(body, "## Follow-up and prevention") != 1 || !strings.Contains(body, "## Unit tests") {
+		t.Fatal(body)
+	}
+	instructions := Text("instructions.md")
+	for _, token := range []string{"aif-implement", "reopen"} {
+		if !strings.Contains(instructions, token) {
+			t.Errorf("missing %s", token)
+		}
+	}
+	for _, line := range strings.Split(instructions, "\n") {
+		if strings.Contains(line, "aif-learn") && strings.Contains(line, "require explicit approval before applying prevention proposals") {
+			return
+		}
+	}
+	t.Fatal("missing explicit prevention approval in aif-learn instruction")
+}

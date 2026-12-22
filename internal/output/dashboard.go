@@ -67,9 +67,11 @@ func taskProgress(items []*workflow.Record) map[string]counts {
 }
 
 type Snapshot struct {
-	LegacyTimes     map[*workflow.Record]time.Time
-	Base, Ref       string
-	Trees           []worktree.Tree
-	Items, Filtered []*workflow.Record
-	IncludeMerged   bool
+	ReviewMaxRounds   int
+	IntegrationActive map[*workflow.Record]bool
+	LegacyTimes       map[*workflow.Record]time.Time
+	Base, Ref         string
+	Trees             []worktree.Tree
+	Items, Filtered   []*workflow.Record
+	IncludeMerged     bool
 }

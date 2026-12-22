@@ -52,3 +52,15 @@ func TestReviewerMigrationEntryPoints(t *testing.T) {
 		}
 	}
 }
+
+func TestFollowUpGuide(t *testing.T) {
+	guides, err := Pending("0.0.5")
+	if err != nil || len(guides) == 0 || guides[0].To != "0.0.6" || guides[0].Breaking {
+		t.Fatal(guides, err)
+	}
+	for _, token := range []string{"AGENTS.md", "CLAUDE.md", "aif-learn", "aif-implement", "aif reopen TASK", "factoryVersion: \"0.0.6\"", "Roll back"} {
+		if !strings.Contains(guides[0].Content, token) {
+			t.Errorf("missing %s", token)
+		}
+	}
+}

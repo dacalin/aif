@@ -85,7 +85,7 @@ func (app *App) snapshot(cmd, id string) reporting.Snapshot {
 			filtered = append(filtered, d)
 		}
 	}
-	return reporting.Snapshot{Base: base, Ref: ref, Trees: ws, Items: items, Filtered: filtered, IncludeMerged: app.opt["include-merged"] != ""}
+	return reporting.Snapshot{ReviewMaxRounds: app.cfg.ReviewMaxRounds, Base: base, Ref: ref, Trees: ws, Items: items, Filtered: filtered, IncludeMerged: app.opt["include-merged"] != ""}
 }
 
 func (app *App) matchesQuery(d *Doc, id string) bool {

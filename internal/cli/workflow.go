@@ -306,6 +306,10 @@ func (app *App) runTests(arg string, d, p *Doc) {
 		stage = "Integration"
 		check(app.docs.BeginIntegration(p))
 		save(p)
+		// The lock is shared by all writers, so identify this run explicitly.
+		if os.WriteFile(integrationMarker, []byte(d.ID), 0600) == nil {
+			defer os.Remove(integrationMarker)
+		}
 		app.runChecks("integration", d.ID)
 	} else {
 		fail("start a task for unit tests or finish all tasks for integration")

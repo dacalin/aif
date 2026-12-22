@@ -7,6 +7,9 @@
 
 ## Project conventions
 
+- Answer questions without creating work. Before any code edit, even a one-line follow-up, follow [aif-implement](skills/aif-implement/SKILL.md) Step 1 to identify and start or resume a tracked task. Automatically reopen completed tasks for corrections within approved scope. Take new scope through planning and human approval.
+- For user corrections, run [aif-learn](skills/aif-learn/SKILL.md) before finishing. Record the analysis in the task and require explicit approval before applying prevention proposals.
+
 - The Go rules in `aif/rules/` have their own module.
 - Keep workflow decisions in the domain packages and agent instructions in `skills/`.
 - Record human approval for architecture decisions.

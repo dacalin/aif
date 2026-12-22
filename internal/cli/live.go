@@ -15,6 +15,8 @@ import (
 	"golang.org/x/term"
 )
 
+const integrationMarker = "aif/.lock/integration"
+
 const refreshInterval = 5 * time.Second
 
 func liveStatus(cmd string, json, terminal bool, termName string) bool {
@@ -34,9 +36,9 @@ func (app *App) watchStatus(id string, initial reporting.Snapshot) error {
 	defer stop()
 	ticker := time.NewTicker(refreshInterval)
 	defer ticker.Stop()
-	return watch(ctx, os.Stdout, withLegacyTimes(initial), ticker.C, terminalScreen, func() (reporting.Snapshot, error) {
+	return watch(ctx, os.Stdout, withLiveDetails(initial), ticker.C, terminalScreen, func() (reporting.Snapshot, error) {
 		view, err := app.refreshStatus(id)
-		return withLegacyTimes(view), err
+		return withLiveDetails(view), err
 	})
 }
 
@@ -81,10 +83,16 @@ func nextRefresh(ctx context.Context, ticks <-chan time.Time, completed time.Tim
 	}
 }
 
-// Older work records have no finish timestamp. Never write estimates to disk.
-func withLegacyTimes(view reporting.Snapshot) reporting.Snapshot {
+// A pending integration can outlive a failed pre-check. Only report activity
+// for the parent marked by the writer. Never persist dashboard estimates.
+func withLiveDetails(view reporting.Snapshot) reporting.Snapshot {
 	view.LegacyTimes = make(map[*workflow.Record]time.Time)
+	view.IntegrationActive = make(map[*workflow.Record]bool)
 	for _, d := range view.Filtered {
+		if d.Kind.Parent() && d.Evidence("Integration").Outcome == "pending" {
+			id, err := os.ReadFile(filepath.Join(d.Worktree, integrationMarker))
+			view.IntegrationActive[d] = err == nil && string(id) == d.ID
+		}
 		if d.Kind != workflow.Task || d.Status != workflow.Done || !d.CompletedAt().IsZero() {
 			continue
 		}

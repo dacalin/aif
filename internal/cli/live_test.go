@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -58,5 +60,32 @@ func TestWatchExit(t *testing.T) {
 	}
 	if !errors.Is(watch(ctx, brokenWriter{}, reporting.Snapshot{}, nil, nil, nil), io.ErrClosedPipe) {
 		t.Fatal("lost write failure")
+	}
+}
+
+func TestLiveIntegrationMarker(t *testing.T) {
+	dir := t.TempDir()
+	marker := filepath.Join(dir, integrationMarker)
+	if err := os.MkdirAll(filepath.Dir(marker), 0700); err != nil {
+		t.Fatal(err)
+	}
+	a := &workflow.Record{ID: "F-a", Kind: workflow.Feature, Worktree: dir, Extra: map[string]any{"Integration": "pending"}}
+	b := &workflow.Record{ID: "I-b", Kind: workflow.Issue, Worktree: dir, Extra: map[string]any{"Integration": "pending"}}
+	v := reporting.Snapshot{Filtered: []*workflow.Record{a, b}}
+	if withLiveDetails(v).IntegrationActive[a] {
+		t.Fatal("unrelated writer")
+	}
+	if err := os.WriteFile(marker, []byte(b.ID), 0600); err != nil {
+		t.Fatal(err)
+	}
+	got := withLiveDetails(v).IntegrationActive
+	if got[a] || !got[b] {
+		t.Fatal("wrong parent")
+	}
+	if err := os.Remove(marker); err != nil {
+		t.Fatal(err)
+	}
+	if withLiveDetails(v).IntegrationActive[b] {
+		t.Fatal("stale marker")
 	}
 }

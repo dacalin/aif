@@ -12,7 +12,7 @@ import (
 func TestSkillsUpgrade(t *testing.T) {
 	names := []string{
 		"aif-create-feature", "aif-investigate", "aif-implement", "aif-integrate", "aif-review",
-		"aif-create-rule", "aif-create-review", "aif-suggest-rules", "aif-migrate", "aif-reviewer",
+		"aif-create-rule", "aif-create-review", "aif-suggest-rules", "aif-learn", "aif-migrate", "aif-reviewer",
 	}
 	p := fixture(t)
 	const manifest = "aif/.skills.yaml"
@@ -29,7 +29,7 @@ func TestSkillsUpgrade(t *testing.T) {
 				t.Fatalf("unmanaged template %s", path)
 			}
 			switch skill {
-			case "aif-suggest-rules":
+			case "aif-suggest-rules", "aif-learn":
 				if err := os.Remove(filepath.Join(p.dir, path)); err != nil {
 					t.Fatal(err)
 				}
@@ -118,5 +118,32 @@ func TestSkillsUpgradeRename(t *testing.T) {
 			}
 			body = after
 		}
+	}
+}
+
+func TestSkillsUpgradeFollowUp(t *testing.T) {
+	p, id := reviewedProject(t)
+	for _, name := range []string{"AGENTS.md", "CLAUDE.md"} {
+		body := string(read(filepath.Join(p.dir, name)))
+		if !strings.Contains(body, "aif-implement") || !strings.Contains(body, "aif-learn") {
+			t.Fatalf("missing follow-up instructions in %s", name)
+		}
+	}
+	p.passReview(id)
+	p.cli("close", id)
+	task := id + "/T-001"
+	p.cli("reopen", task, "--reason", "Missed lint violation")
+	p.reject("unit tests", "finish", task)
+	path := "aif/features/open/" + id + "/task-001.md"
+	p.edit(path, "## Follow-up and prevention", "## Follow-up and prevention\nFixed default. Lint coverage proposed.")
+	p.put("example.py", "def example(value=None): pass\n")
+	p.cli("test", "unit", task)
+	p.cli("finish", task)
+	p.reject("integration", "close", id)
+	p.cli("test", "integration", id)
+	p.passReview(id)
+	p.cli("close", id)
+	if body := p.cli("context", id, "--full"); !strings.Contains(body, "Lint coverage proposed.") {
+		t.Fatal(body)
 	}
 }

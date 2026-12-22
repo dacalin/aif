@@ -15,7 +15,7 @@ Writes Markdown, tables or JSON to stdout and errors to stderr. Returns nonzero 
 
 ## Persistence and contracts
 
-Decision and plan commands expose open questions, capture answers with references and submit plans. The dashboard highlights waiting parents.
+Decision and plan commands expose open questions, capture answers with references and submit plans. The live dashboard keeps open features and issues visible until closure. Integration writes the parent ID to a temporary `aif/.lock/integration` marker for the duration of checks and tests. The dashboard reads this marker in the corresponding checkout to distinguish active integration from an incomplete result.
 
 Uses a checkout lock for workflow writers, the skills manifest for safe updates and Git metadata for worktree handoffs. Keep stdout machine-readable in JSON mode. See the [CLI reference](../../../README.md).
 

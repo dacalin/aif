@@ -1,5 +1,5 @@
 version: 1
-factoryVersion: "0.0.5"
+factoryVersion: "0.0.6"
 reviewMaxRounds: 7
 git:
     base: ""

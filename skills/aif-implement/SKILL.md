@@ -1,6 +1,6 @@
 ---
 name: aif-implement
-description: Implement a planned feature, issue or task. Write and run unit tests, pass task checks and, for a whole item, write and run integration tests before closing.
+description: Track follow-up corrections and implement a feature, issue or task. Write and run unit tests, pass task checks and, for a whole item, write and run integration tests before closing.
 ---
 
 # Implement planned work
@@ -9,11 +9,19 @@ description: Implement a planned feature, issue or task. Write and run unit test
 
 **After all tasks pass** — Write integration tests → run integration tests → update documentation → close.
 
-## Step 1. Read the plan and select a task
+## Step 1. Identify tracked work before editing
+
+Answer questions without edits or a task. For every code change, including a one-line follow-up without an ID, check `aif status --json`, `aif list --kind task` and candidate parents with `aif context PARENT --full`. Match the request to acceptance criteria, files and history. Ask if ownership or scope remains ambiguous.
+
+- **Existing scope** — Resume the matching active task. For a completed task, automatically run `aif reopen TASK --reason "Specific correction"` even if archived. No fresh approval is needed for an unchanged, valid approved plan. Refresh context and check dependencies and approval gates before editing.
+- **New requirement** — For an open parent, revisit its plan, obtain renewed approval and add a follow-up task with acceptance criteria and tests. For a closed parent, create a linked feature referencing the original ID. Route independent work through [aif-create-feature](../aif-create-feature/SKILL.md) or [aif-investigate](../aif-investigate/SKILL.md) for a defect. Respect the project's planning gates.
+- **No matching task** — Plan tracked work before editing. Never assign changes to the most recent task just because it is nearby.
+
+### Start or resume
 
 - Run `aif context ID` and `aif context --rule NAME` for any unclear policy. Read the linked plan or investigation, solution, decisions, component rules and `aif/config.yaml`. Check `tests.unit`, `tests.integration` and the new-code coverage policy.
-- Run `aif start ID`. For a requested worktree, use `aif start ID --worktree --json` instead and continue only in `document.Worktree`. Read the context again there.
-- Use the returned task ID as `TASK` and its feature or issue ID as `PARENT`. Respect dependencies and human approval requirements. If the parent is ready for integration, skip to step 5.
+- Run `aif start ID` for work that needs starting. For an already working task, resume in its assigned checkout. For a requested worktree, use `aif start ID --worktree --json` instead and continue only in `document.Worktree`. Read the context again there.
+- Use the selected task ID as `TASK` and its feature or issue ID as `PARENT`. Respect dependencies and human approval requirements. If the parent is ready for integration and no correction is needed, skip to step 5.
 - Resume from the recorded state. If there are no tasks, return to planning. If a suite is missing, report the configuration gap. Never substitute a no-op for a test.
 
 ## Step 2. Implement the selected task
@@ -33,9 +41,11 @@ description: Implement a planned feature, issue or task. Write and run unit test
 
 ## Step 4. Run checks and finish the task
 
+- For user corrections, follow [aif-learn](../aif-learn/SKILL.md) before finishing. Append the request, root cause or uncertainty, prevention recommendation and outcome under **Follow-up and prevention** in the task. Add the section to older tasks only when needed. Preserve earlier entries and mark unapproved proposals as proposed. Check documentation impact and repeat tests if source changed.
 - Run `aif finish TASK`. This runs the applicable `task_finish` checks before marking the task `Done`. Preview the selection with `aif check --event task_finish --task TASK --explain`.
 - Resolve failures. For pending reviews, follow `aif-review`. After source changes rerun `aif test unit TASK`, then retry `aif finish TASK`.
-- **Single task request** — Report the result and stop, even if it was the last task.
+- **Correction to completed work** — Restore invalidated dependent tasks in dependency order through steps 1–4. Respect blockers and unrelated open work. When all tasks are done, continue to step 5 even for a single reopened task. Recheck documentation and retain review history and round limits.
+- **Other single task request** — Report the result and stop, even if it was the last task.
 - **Whole feature or issue** — Run `aif start PARENT` and repeat steps 2–4 for each remaining task. Stop and report unresolved blockers.
 
 ## Step 5. Integrate the whole item

@@ -59,6 +59,10 @@ func TestReviewerMigration(t *testing.T) {
 		p.reject("reviewMaxRounds", "validate")
 		p.edit("aif/config.yaml", "reviewMaxRounds: 0", "reviewMaxRounds: 7")
 	}
+	if guide := p.cli("migrations"); !strings.Contains(guide, "aif-learn") {
+		t.Fatal(guide)
+	}
+	p.edit("aif/config.yaml", "0.0.5", "0.0.6")
 	if got := p.cli("migrations"); !strings.Contains(got, "0 pending migrations") {
 		t.Fatal(got)
 	}

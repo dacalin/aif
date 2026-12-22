@@ -66,7 +66,7 @@ func TestTaskTables(t *testing.T) {
 	}
 	legacy := &workflow.Record{ID: "legacy", Kind: workflow.Task, Status: workflow.Done}
 	v.LegacyTimes[legacy] = time.Unix(42, 0)
-	v.Filtered = append(v.Filtered, legacy, &workflow.Record{Kind: workflow.Feature, ID: "parent"}, &workflow.Record{Kind: workflow.Task, ID: "pending", Status: workflow.TODO})
+	v.Filtered = append(v.Filtered, legacy, &workflow.Record{Kind: workflow.Feature, ID: "parent", Status: workflow.Done}, &workflow.Record{Kind: workflow.Task, ID: "pending", Status: workflow.TODO})
 	now := time.Date(2026, 1, 1, 12, 34, 56, 0, time.UTC)
 	screen := Screen{120, 24, false}
 	frame := screen.Frame(v, now, errors.New("temporary"))
@@ -119,7 +119,7 @@ func TestPlanningAlerts(t *testing.T) {
 		{ID: "I-two", Kind: workflow.Issue, Status: workflow.WaitingApproval},
 	}}
 	frame := (Screen{160, 24, true}).Frame(v, time.Now(), nil)
-	for _, want := range []string{"Attention required (2)", "Pending questions (1)", "F-one/D-001", "Plan approval", "\x1b[97;41mF-one", "\x1b[97;41mI-two"} {
+	for _, want := range []string{"Features & issues (2)", "2 alerts", "Pending questions (1)", "F-one/D-001", "Plan approval", "\x1b[97;41mF-one", "\x1b[97;41mI-two"} {
 		if !strings.Contains(frame, want) {
 			t.Fatalf("missing %q in %q", want, frame)
 		}

@@ -94,7 +94,7 @@ func TestMigrateLegacy(t *testing.T) {
 		t.Fatal(legacy)
 	}
 	var result struct{ Pending []struct{ Content string } }
-	if err := json.Unmarshal([]byte(p.cli("migrations", "--json")), &result); err != nil || len(result.Pending) != 4 || !strings.Contains(result.Pending[0].Content, "RULE.md") {
+	if err := json.Unmarshal([]byte(p.cli("migrations", "--json")), &result); err != nil || len(result.Pending) != 5 || !strings.Contains(result.Pending[0].Content, "RULE.md") {
 		t.Fatal(result, err)
 	}
 	if string(read(filepath.Join(p.dir, ".agents/skills/aif-implement/SKILL.md"))) != "custom implementation" || !exists(filepath.Join(p.dir, "aif/components/TEMPLATE.md")) {
@@ -103,7 +103,7 @@ func TestMigrateLegacy(t *testing.T) {
 	p.put("aif/architecture.md", "---\nname: architecture\ndescription: local\n---\nOld architecture")
 	p.put("aif/config.yaml", "version: 1\nfactoryVersion: 0.0.3\n")
 	p.cli("validate")
-	if s := p.cli("migrations"); !strings.Contains(s, "2 pending") {
+	if s := p.cli("migrations"); !strings.Contains(s, "3 pending") {
 		t.Fatal(s)
 	}
 }

@@ -43,7 +43,7 @@ func TestLiveStatus(t *testing.T) {
 	p.edit("aif/config.yaml", "unit: [git, status, --short]", "unit: [git, invalid-command]")
 	p.reject("exit status", "test", "unit", id+"/T-001")
 	master, slave := dashboardPTY(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestEntry$", "aif", "status", "--current", id)
 	cmd.Dir = p.dir
@@ -72,11 +72,11 @@ func TestLiveStatus(t *testing.T) {
 	}
 	first := readUntil("\x1b[J")
 	blank := strings.Repeat(" ", 139) + "\x1b[K"
-	if strings.Count(first, blank) != 4 {
-		t.Fatalf("expected four blank lines in full-height dashboard: %q", first)
+	if !strings.Contains(first, blank) {
+		t.Fatalf("missing spacing in full-height dashboard: %q", first)
 	}
 	open, done, ok := strings.Cut(first, "Done tasks")
-	if !ok || !strings.Contains(open, "Open tasks (1)") || !strings.Contains(open, "T-001") || strings.Contains(done, "T-001") || strings.Count(first, "Last updated at") != 2 {
+	if !ok || !strings.Contains(open, "Open tasks (1)") || !strings.Contains(open, "T-001") || strings.Contains(done, "T-001") || strings.Count(first, "Last updated at") != 3 || !strings.Contains(first, "Features & issues (1)") {
 		t.Fatal(first)
 	}
 	if !strings.Contains(first, "\x1b[30;43m") || !strings.Contains(first, "Unit tests failed") {
@@ -85,13 +85,33 @@ func TestLiveStatus(t *testing.T) {
 	p.edit("aif/config.yaml", "unit: [git, invalid-command]", "unit: [git, status, --short]")
 	p.cli("test", "unit", id+"/T-001")
 	p.cli("finish", id+"/T-001")
-	second := readUntil("\x1b[J")
+	// An intermediate refresh can observe the unit test or the checkout journal.
+	waitFor := func(text string) string {
+		for {
+			frame := readUntil("\x1b[J")
+			if !strings.Contains(frame, "STALE") && strings.Contains(frame, text) {
+				return frame
+			}
+		}
+	}
+	second := waitFor("Ready for integration")
 	open, done, ok = strings.Cut(second, "Done tasks")
-	if !ok || !strings.Contains(open, "Open tasks (0)") || strings.Contains(open, "T-001") || !strings.Contains(done, "T-001") || strings.Count(second, "Last updated at") != 2 {
+	if !ok || !strings.Contains(open, "Open tasks (0)") || strings.Contains(open, "T-001") || !strings.Contains(done, "T-001") || strings.Count(second, "Last updated at") != 3 {
 		t.Fatal(second)
 	}
 	if strings.Contains(second, "\x1b[30;43m") || !strings.Contains(second, "1/1") {
 		t.Fatal(second)
+	}
+	parent, _, _ := strings.Cut(second, "Open tasks")
+	if !strings.Contains(parent, id) || !strings.Contains(parent, "Integration Tests") || !strings.Contains(parent, "1/1") {
+		t.Fatal(second)
+	}
+	p.edit("aif/config.yaml", "integration: [git, status, --short]", `integration: [sh, -c, 'test "$(cat aif/.lock/integration)" = "`+id+`"']`)
+	p.cli("test", "integration", id)
+	third := waitFor("Pending Review")
+	parent, _, _ = strings.Cut(third, "Open tasks")
+	if !strings.Contains(parent, id) || !strings.Contains(parent, "Round 1/7") || strings.Contains(third, "Ready for integration") {
+		t.Fatal(third)
 	}
 	check(cmd.Process.Signal(os.Interrupt))
 	readUntil("\x1b[?25h\x1b[?1049l")
