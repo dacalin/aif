@@ -64,3 +64,15 @@ func TestFollowUpGuide(t *testing.T) {
 		}
 	}
 }
+
+func TestAssignmentMigration(t *testing.T) {
+	guides, err := Pending("v0.0.6")
+	if err != nil || len(guides) == 0 || guides[0].To != "0.0.7" || !guides[0].Breaking {
+		t.Fatal(guides, err)
+	}
+	for _, part := range []string{"AGENTS.md", "CLAUDE.md", "aif-audit-docs", "aif adr supersede", "aif review PARENT --prepare", "documentation-consistency", "Roll back"} {
+		if !strings.Contains(guides[0].Content, part) {
+			t.Error(part)
+		}
+	}
+}

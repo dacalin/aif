@@ -16,6 +16,9 @@ Headings inside document tags belong to the referenced source. Each tag identifi
 {{policy .}}
 
 - Required: {{.Required}}
+{{- if .Reviewer}}
+- Reviewer: {{.Reviewer}}
+{{- end}}
 - Events: {{.Events}}
 {{- if .Argv}}
 - Arguments: {{printf "%q" .Argv}}

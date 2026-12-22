@@ -61,6 +61,7 @@ type Config struct {
 
 type Component struct{ Paths, Rules []string }
 type Rule struct {
+	Reviewer        *string `yaml:"reviewer,omitempty"`
 	Type            RuleType
 	Package, Source string
 	Events          []Event
@@ -136,6 +137,9 @@ func (r Rule) validate(name string) error {
 	if r.Type != Command && r.Type != Go && r.Type != Skill {
 		return fmt.Errorf("invalid rule %s", name)
 	}
+	if err := r.validateReviewer(name); err != nil {
+		return err
+	}
 	if r.Timeout < 0 || len(r.Events) == 0 || !r.hasRunner() {
 		return fmt.Errorf("incomplete rule %s", name)
 	}
@@ -143,6 +147,25 @@ func (r Rule) validate(name string) error {
 		if !event.Valid() {
 			return fmt.Errorf("unknown event %s in %s", event, name)
 		}
+	}
+	return nil
+}
+
+func (r Rule) validateReviewer(name string) error {
+	if r.Reviewer == nil {
+		return nil
+	}
+	if r.Type != Skill {
+		return fmt.Errorf("reviewer requires skill rule %s", name)
+	}
+	switch *r.Reviewer {
+	case "implementer":
+	case "independent":
+		if len(r.Events) != 1 || r.Events[0] != BeforeClose {
+			return fmt.Errorf("independent reviewer requires only before_close for %s", name)
+		}
+	default:
+		return fmt.Errorf("unsupported reviewer for %s", name)
 	}
 	return nil
 }

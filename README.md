@@ -103,7 +103,7 @@ Component scope combines global rules with the component bindings. Item scope in
 
 ### Upgrade an existing project
 
-Run `aif migrations` for embedded instructions or `aif migrations --json` for the pending guides in order. A missing factoryVersion denotes 0.0.1. The schema version stays at 1. Preview skill upgrades with `aif update --agent both --dry-run` and update your selected clients to install [aif-migrate](skills/aif-migrate/SKILL.md). Ask the agent to run that skill. It reviews customizations, shows a migration plan and waits for approval. Updating skills alone leaves the project version unchanged. The [0.0.2 guide](migrations/v0.0.2/MIGRATION.md) covers legacy rules, approvals, verification and rollback. The [0.0.3 guide](migrations/v0.0.3/MIGRATION.md) covers planning questions and submission. The [0.0.4 guide](migrations/v0.0.4/MIGRATION.md) adds the independent reviewer and its rubrics. The [0.0.5 guide](migrations/v0.0.5/MIGRATION.md) checks existing installations, including agent instructions that `aif update` leaves untouched. The [0.0.6 guide](migrations/v0.0.6/MIGRATION.md) adds follow-up tracking and prevention analysis.
+Run `aif migrations` for embedded instructions or `aif migrations --json` for the pending guides in order. A missing factoryVersion denotes 0.0.1. The schema version stays at 1. Preview skill upgrades with `aif update --agent both --dry-run` and update your selected clients to install [aif-migrate](skills/aif-migrate/SKILL.md). Ask the agent to run that skill. It reviews customizations, shows a migration plan and waits for approval. Updating skills alone leaves the project version unchanged. The [0.0.2 guide](migrations/v0.0.2/MIGRATION.md) covers legacy rules, approvals, verification and rollback. The [0.0.3 guide](migrations/v0.0.3/MIGRATION.md) covers planning questions and submission. The [0.0.4 guide](migrations/v0.0.4/MIGRATION.md) adds the independent reviewer and its rubrics. The [0.0.5 guide](migrations/v0.0.5/MIGRATION.md) checks existing installations, including agent instructions that `aif update` leaves untouched. The [0.0.6 guide](migrations/v0.0.6/MIGRATION.md) adds follow-up tracking and prevention analysis. The [0.0.7 guide](migrations/v0.0.7/MIGRATION.md) adds review assignments, documentation checks and ADR replacement.
 
 For every release, copy [the migration template](migrations/TEMPLATE.md) to `migrations/vX.Y.Z/MIGRATION.md`, even for a no-op upgrade. An agent must be able to migrate using the new binary and the consumer checkout alone. Include concrete merge instructions, observable success and failure cases, and recovery steps. Update `migrations.Current`, the scaffold and this project's marker together. Test the complete upgrade chain before tagging. Changes to an older guide reach new binaries only. Already migrated projects need a follow-up guide for any missed actions.
 
@@ -113,18 +113,19 @@ Edit `aif/config.yaml` to match your project. The following example assumes Pyth
 
 ```yaml
 version: 1
-factoryVersion: "0.0.6"
+factoryVersion: "0.0.7"
 reviewMaxRounds: 7
 git:
   base: dev
 tests:
   unit: [python, -m, pytest, tests/unit]
   integration: [python, -m, pytest, tests/integration]
-global: [integration-test-quality, unit-test-quality, plan-compliance]
+global: [integration-test-quality, unit-test-quality, plan-compliance, documentation-consistency]
 rules:
-  integration-test-quality: {type: skill, source: aif/rules/integration-test-quality/SKILL.md, required: true, events: [before_close]}
-  unit-test-quality: {type: skill, source: aif/rules/unit-test-quality/SKILL.md, required: true, events: [before_close]}
-  plan-compliance: {type: skill, source: aif/rules/plan-compliance/SKILL.md, required: true, events: [before_close]}
+  integration-test-quality: {type: skill, reviewer: independent, source: aif/rules/integration-test-quality/SKILL.md, required: true, events: [before_close]}
+  unit-test-quality: {type: skill, reviewer: independent, source: aif/rules/unit-test-quality/SKILL.md, required: true, events: [before_close]}
+  documentation-consistency: {type: skill, reviewer: independent, source: aif/rules/documentation-consistency/SKILL.md, required: true, events: [before_close]}
+  plan-compliance: {type: skill, reviewer: independent, source: aif/rules/plan-compliance/SKILL.md, required: true, events: [before_close]}
   domain-imports:
     type: go
     package: ./aif/rules/domain-imports
@@ -168,8 +169,8 @@ Use [`aif-implement`](skills/aif-implement/SKILL.md) with a feature or issue ID 
 | Test | Run `aif test unit TASK` | Unit suite and configured new-code coverage minimum |
 | Finish | Run `aif finish TASK` | Current unit evidence and required `task_finish` checks |
 | All tasks are done | Write integration tests, then run `aif test integration PARENT` | Task completion, integration checks, configured coverage recheck and integration suite |
-| Integration passes | Delegate one read-only reviewer through aif-integrate | Three current verdicts and a maximum number of rounds |
-| Close | Update docs and run `aif close PARENT` | Current integration evidence, documentation checklist and required `before_close` checks |
+| Integration passes | Reconcile documentation and complete the checklist, then delegate one read-only reviewer through aif-integrate | All applicable independent verdicts and a maximum number of rounds |
+| Close | Verify the report and run `aif close PARENT` | Current integration evidence, documentation checklist and required `before_close` checks |
 
 ### Create the plan and tasks
 
@@ -250,13 +251,21 @@ After a failed suite, diagnose it and repeat the test command. Use `aif reopen "
 
 ### Independent review (0.0.4)
 
+**0.0.7** adds [configurable skill reviewers and documentation consistency](docs/reviewer-assignment.md). Existing projects on 0.0.4–0.0.6 retain the three original checks until [migration](migrations/v0.0.7/MIGRATION.md).
+
 New projects require one fresh, read-only subagent per round. [aif-integrate](skills/aif-integrate/SKILL.md) coordinates the host. [aif-reviewer](skills/aif-reviewer/SKILL.md) specifies the JSON response. Codex or Claude Code launches the subagent. AIF validates evidence and freshness, but cannot authenticate the reviewer or start a model. Without delegation, leave review pending.
 
-After integration passes, **Pending Review** appears on the dashboard. The reviewer checks integration tests first, unit tests second, then maps the approved plan and decisions to implementation and tests. The three global rules run at `before_close`. Individual `--verdict` submissions cannot satisfy them. Use `--report -` to read JSON from stdin. Never put temporary reports in the checkout because that changes the reviewed source.
+After integration passes, **Pending Review** appears on the dashboard. The reviewer checks integration tests first, unit tests second, then maps the approved plan and decisions to implementation and tests. On 0.0.7 the fourth required check compares documentation with the actual system. All four run at `before_close` after integration. Scoped independent skills follow in the same report. Individual `--verdict` submissions cannot satisfy them. Use `--report -` to read JSON from stdin. Never put temporary reports in the checkout because that changes the reviewed source.
 
-A saved report is available under `reviews/review-001.md` in the item directory and in `aif context ID --full`. Recording it does not mean it passed. Critical, Major and Minor findings cause **Changes Requested**. Return them to the implementer, reopen affected tasks, correct and retest, then delegate a new round. Suggestions are advisory. Insufficient evidence stays pending. Changed source, work records or rubrics invalidate prior evidence.
+A saved report is available under `reviews/review-001.md` in the item directory and in `aif context ID --full`. Recording it does not mean it passed. Critical, Major and Minor findings on required rules cause **Changes Requested**. Return them to the implementer, reopen affected tasks, correct and retest, then delegate a new round. Suggestions and advisory checks do not block closure. Missing evidence on required checks stays pending. Changed source, work records or rubrics invalidate prior evidence.
 
 Each recorded report consumes one round, including pending reports. Seven rounds per item are allowed by default. A seventh pass can close. Otherwise escalate with the unresolved findings. Reopening or retesting preserves history. Only the owner should authorize a higher `reviewMaxRounds` in configuration. Rerun integration after configuration changes.
+
+### Documentation and ADRs
+
+After integration, reconcile the component registry, complete affected guides, summaries, examples and current decisions before preparing review. A missing consumer guide in an affected component blocks closure. Report unrelated historical debt as a suggestion. Use `$aif-audit-docs` or `/aif-audit-docs` for a separate read-only full audit.
+
+To replace an architecture decision, obtain human approval for the replacement and use `aif adr supersede OLD --by NEW`. Both IDs must be distinct accepted ADRs with valid approvals. Update architecture links. Verify the reciprocal links with `aif context OLD --full` and `aif context NEW --full`. The default context includes current approved decisions. Superseded records remain available by ID.
 
 ## Require unit coverage on new code
 
@@ -376,7 +385,8 @@ Run project code only in trusted workspaces or isolated CI. Commands run from th
 - Preview selection with `aif check --event task_finish --task TASK-ID --explain`.
 - Add `aif check --event pre_commit` to an existing pre-commit hook to test a temporary copy of the Git index. Untracked dependencies are absent there.
 - In CI install Go and the CLI, fetch the base and branch history, then run `aif check --event ci --base origin/dev`. This validates workflow records and runs rules bound to CI. Configure actual unit and integration test jobs in CI as well.
-- Use `type: skill` and `source: aif/rules/review/SKILL.md` for an agent rubric. Record results with `aif review ID RULE --verdict pass --evidence "specific findings"`. Required reviews block their event until recorded. Supply `--task ID` to check a review in CI.
+- For a delegated skill set `reviewer: independent` and `events: [before_close]`. Submit the entire prepared report. Command and Go rules cannot set reviewer.
+- Use `type: skill` and `source: aif/rules/review/SKILL.md` for an agent rubric. Ordinary skills default to `reviewer: implementer`. Record their results with `aif review ID RULE --verdict pass --evidence "specific findings"`. Required reviews block their event until recorded. Supply `--task ID` to check a review in CI.
 
 ## Check results and execution limits
 
@@ -418,6 +428,6 @@ Recovery refuses conflicting edits. Preserve any manual changes before resolving
 
 ## First iteration limits
 
-Approval names and review evidence are repository records. Use protected reviews in your Git host to authenticate reviewers. Documentation checks validate checklist completion and ADR references. Human review still determines accuracy. Test commands are project-wide. The terminal reads local worktrees only. A crashed writer can leave `aif/.lock` behind. A crashed integration command may leave its temporary parent ID there. Follow the recovery steps above.
+Approval names and review evidence are repository records. Use protected reviews in your Git host to authenticate reviewers. Documentation checks validate checklist completion and ADR references. The independent reviewer assesses accuracy against evidence. Human approval remains mandatory for ADRs. Test commands are project-wide. The terminal reads local worktrees only. A crashed writer can leave `aif/.lock` behind. A crashed integration command may leave its temporary parent ID there. Follow the recovery steps above.
 
 See the [design and roadmap](docs/ai-factory-plan.md) for proposed extensions.

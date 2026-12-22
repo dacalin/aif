@@ -28,3 +28,16 @@ func TestScaffoldVersionMatchesEmbeddedTarget(t *testing.T) {
 		t.Fatalf("version %s, want %s: %v", cfg.FactoryVersion, migrations.Current, err)
 	}
 }
+
+func TestLegacyReviewAssignments(t *testing.T) {
+	for _, v := range []string{"0.0.3", "v0.0.4", "0.0.5", "0.0.6", "0.0.7"} {
+		app := App{cfg: config.Config{FactoryVersion: v, Rules: map[string]config.Rule{"plan-compliance": {Type: config.Skill}, "ordinary": {Type: config.Skill}}}}
+		want := "independent"
+		if v == "0.0.3" || v == "0.0.7" {
+			want = "implementer"
+		}
+		if got := app.reviewer("plan-compliance"); got != want || app.reviewer("ordinary") != "implementer" {
+			t.Fatal(v, got)
+		}
+	}
+}

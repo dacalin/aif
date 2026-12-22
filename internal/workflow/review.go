@@ -13,6 +13,13 @@ func ReviewRules() []string {
 	return []string{"integration-test-quality", "unit-test-quality", "plan-compliance"}
 }
 
+func DefaultReviews() []string { return append(ReviewRules(), "documentation-consistency") }
+
+type ReviewPolicy struct {
+	Names    []string
+	Advisory map[string]bool
+}
+
 type ReviewReport struct {
 	Snapshot string         `json:"snapshot"`
 	Reviewer string         `json:"reviewer"`
@@ -80,12 +87,16 @@ func (m Records) validateResult(id string, r ReviewResult) error {
 }
 
 func (m Records) ReviewOutcome(id string, r ReviewReport, stamp string) (Status, error) {
-	names := ReviewRules()
+	return m.EvaluateReview(id, r, stamp, ReviewPolicy{Names: ReviewRules()})
+}
+
+func (m Records) EvaluateReview(id string, r ReviewReport, stamp string, policy ReviewPolicy) (Status, error) {
+	names := policy.Names
 	if blank(r.Reviewer, r.Snapshot) || r.Snapshot != stamp {
 		return "", fmt.Errorf("missing reviewer or stale review snapshot")
 	}
 	if len(r.Results) != len(names) {
-		return "", fmt.Errorf("expected three review results")
+		return "", fmt.Errorf("expected %d review results", len(names))
 	}
 	outcome := Accepted
 	for i, result := range r.Results {
@@ -94,6 +105,9 @@ func (m Records) ReviewOutcome(id string, r ReviewReport, stamp string) (Status,
 		}
 		if err := m.validateResult(id, result); err != nil {
 			return "", err
+		}
+		if policy.Advisory[result.Rule] {
+			continue
 		}
 		if result.Verdict == "fail" {
 			outcome = Rejected
@@ -127,12 +141,15 @@ func (p *Record) SyncReviewEscalation(limit int) {
 	}
 }
 
-func (p *Record) AwaitReview(now time.Time, limit int) {
+func (p *Record) AwaitReview(now time.Time, limit int, names ...string) {
+	if len(names) == 0 {
+		names = ReviewRules()
+	}
 	p.Status = PendingReview
 	p.Extra["ReviewCycle"] = now.UTC().Format(time.RFC3339Nano)
 	delete(p.Extra, "ReviewOutcome")
 	p.SyncReviewEscalation(limit)
-	for _, name := range ReviewRules() {
+	for _, name := range names {
 		delete(p.Extra, "Review-"+name)
 		delete(p.Extra, "Evidence-"+name)
 	}

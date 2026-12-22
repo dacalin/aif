@@ -31,7 +31,7 @@ func (app *App) initProject(cmd string) {
 	} else if !exists("aif/config.yaml") {
 		fail("run aif init first")
 	}
-	for _, name := range workflow.ReviewRules() {
+	for _, name := range workflow.DefaultReviews() {
 		files["aif/rules/"+name+"/SKILL.md"] = templates.Text("reviews/" + name + ".md")
 	}
 	files["aif/components/TEMPLATE.md"] = templates.Text("component.md")

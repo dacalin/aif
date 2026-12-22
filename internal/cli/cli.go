@@ -100,6 +100,7 @@ const help = `aif — repository workflows for AI-assisted development
   decision add ID NAME [--routine] | decision list ID [--pending]
   decision resolve DECISION --answer TEXT --by NAME --ref REFERENCE
       [--status Accepted|Rejected|Superseded] [--replacement DECISION]
+  adr supersede OLD --by NEW
   plan submit ID | adr add ID NAME | approve ID --by NAME --ref REFERENCE
   list [--kind task] [--status TODO] [--ready] [--all-worktrees]
   status [ID] [--current] [--include-merged] | validate
@@ -143,6 +144,9 @@ func Run(args []string) (exit int) {
 	app.validateCommandOptions(cmd)
 	app.validateReviewArgs(a)
 	app.validatePlanningArgs(a)
+	if cmd == "adr" {
+		validateADRArgs(a, app.opt["by"])
+	}
 	if cmd != "context" && app.opt["full"] != "" {
 		fail("--full requires context")
 	}
@@ -329,6 +333,9 @@ func (app *App) loadRecords(cmd string) {
 	app.docs, e = documents.Load(".", headersOnly)
 	check(e)
 	check(app.docs.Validate())
+	if cmd != "approve" {
+		check(app.docs.ValidateSupersession())
+	}
 	if app.planning() {
 		check(app.docs.ValidateDecisionTypes())
 	}
@@ -337,5 +344,14 @@ func (app *App) loadRecords(cmd string) {
 func (app *App) validateContext(a []string) {
 	if len(a) > 2 || app.opt["rule"] != "" && (len(a) > 1 || app.opt["component"] != "") || app.opt["list"] != "" || app.opt["all"] != "" {
 		fail("use context [ID] [--component NAME] or context --rule NAME")
+	}
+}
+
+func validateADRArgs(args []string, by string) {
+	if len(args) < 2 {
+		fail("expected adr add ID NAME or adr supersede OLD --by NEW")
+	}
+	if args[1] == "supersede" && (len(args) != 3 || by == "") {
+		fail("expected adr supersede OLD --by NEW")
 	}
 }

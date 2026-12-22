@@ -27,6 +27,7 @@ Keep each proposal short and cover these points.
 - **Policy** — Give the rule name, policy, evidence with paths and a passing and failing example.
 - **Implementation** — Explain the recommended type, exact command or implementation outline, files to change and prerequisites.
 - **Documentation** — For command and Go rules, include the proposed `aif/rules/NAME/RULE.md` file and summary.
+- **Skill assignment** — On 0.0.7 and later choose `reviewer: implementer` (ordinary default) or `reviewer: independent` with only `events: [before_close]`. Bind globally or by component. Explain who reviews and whether failure blocks. Command and Go checks omit reviewer. Keep the four built-in independent checks required and global. Older projects retain their version's review rules.
 - **Configuration** — Show the proposed YAML, including the binding, events and required or advisory status. Explain how a required rule affects completion.
 
 ## Step 4. Confirm before writing
@@ -57,7 +58,7 @@ Set `package: ./aif/rules/NAME`. Create a Go `main` package there in the existin
 
 ### `skill`
 
-Set `source: aif/rules/NAME/SKILL.md`. Write a rubric with name and description front matter, scope, evidence to inspect, pass/fail criteria, examples and how to report uncertainty. Use the existing `aif-review` workflow to record actual reviews. Never manufacture evidence to test the rule.
+Set `source: aif/rules/NAME/SKILL.md`. Write a rubric with name and description front matter, scope, evidence to inspect, pass/fail criteria, examples and how to report uncertainty. Use `aif-review` for implementer verdicts and `aif-integrate` for independent reports. Never manufacture evidence to test the rule.
 
 ## Step 6. Verify and report results
 

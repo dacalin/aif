@@ -48,4 +48,8 @@ The workflow checks recorded answers and the submitted plan before implementatio
 
 ## Independent review
 
-The host orchestrates one read-only subagent. The CLI binds its report to integration evidence, the reviewed work records and the previous history. Reports and parent updates share the recoverable document transaction. See [ADR-require-independent-review-rounds-before-closure-8ry](adr/ADR-require-independent-review-rounds-before-closure-8ry.md).
+The host delegates one read-only subagent per round after integration. The CLI uses the closure scope for selection and binds the report to the ordered checks, guidance, integration evidence, work records and previous history. Reports and parent updates share the recoverable document transaction. See [review assignment](adr/ADR-assign-independent-checks-by-rule-and-require-documentation-review-laz.md).
+
+## ADR supersession
+
+The CLI records both sides of an approved replacement together. Default context lists current approved ADRs. Explicit lookups preserve historical decisions and their original approvals. See [decision history](adr/ADR-preserve-approved-adr-history-through-explicit-supersession-9nq.md).

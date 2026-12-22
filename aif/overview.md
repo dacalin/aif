@@ -28,3 +28,5 @@ Resolve material questions with the user before submitting a feature or issue pl
 ## Independent review
 
 The host delegates a single independent reviewer per round before closing work. See the [review workflow](../README.md#independent-review-004).
+
+Use the ordered list returned by `aif review PARENT --prepare`. The [reviewer contract](../docs/reviewer-assignment.md) covers four required checks including documentation consistency, component-specific rules and ADR supersession. Use [aif-audit-docs](../skills/aif-audit-docs/SKILL.md) for a read-only project-wide audit.

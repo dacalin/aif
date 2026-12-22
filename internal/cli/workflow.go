@@ -210,6 +210,13 @@ func (app *App) architectureLinked(a *Doc, live bool) bool {
 }
 
 func (app *App) addChild(cmd, id, arg, name string) {
+	if cmd == "adr" && id == "supersede" {
+		old, next := app.get(arg), app.get(app.opt["by"])
+		check(app.docs.Supersede(old, next))
+		save(old, next)
+		app.show(old)
+		return
+	}
 	if id != "add" {
 		fail("expected add ID NAME")
 	}
@@ -284,6 +291,9 @@ func (app *App) approve(d *Doc) {
 	approval, err := decisions.New(app.opt["by"], app.opt["ref"], digest, time.Now())
 	check(err)
 	if d.Kind == workflow.ADR {
+		if d.Status == workflow.Superseded {
+			fail("cannot approve superseded ADR")
+		}
 		d.Approve(approval)
 	} else {
 		d.ApprovePlan(approval)
@@ -292,6 +302,7 @@ func (app *App) approve(d *Doc) {
 			delete(d.Extra, "SubmittedDigest")
 		}
 	}
+	check(app.docs.ValidateSupersession())
 	save(d)
 	app.show(d)
 }
@@ -323,7 +334,7 @@ func (app *App) runTests(arg string, d, p *Doc) {
 	p.Status = app.docs.Phase(p.ID)
 	if d == p {
 		if err == nil && app.independentReview() {
-			p.AwaitReview(time.Now(), app.cfg.ReviewMaxRounds)
+			p.AwaitReview(time.Now(), app.cfg.ReviewMaxRounds, app.reviewPolicy(p.ID).Names...)
 		}
 		save(p)
 	} else {
@@ -341,6 +352,12 @@ func (app *App) closeItem(d, p *Doc) {
 	app.documentation(p, true)
 	app.requireReview(p)
 	app.runChecks("before_close", d.ID)
+	// External checks may change guidance or work records outside the source snapshot.
+	app.loadRecords("close")
+	p = app.get(d.ID)
+	app.requireApprovals(p)
+	app.requireReview(p)
+	app.documentation(p, true)
 	changes, err := app.docs.Close(p, snapshot())
 	check(err)
 	check(documents.Save("done", changes...))

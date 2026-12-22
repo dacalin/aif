@@ -1,8 +1,9 @@
 ---
+SupersededBy: ADR-assign-independent-checks-by-rule-and-require-documentation-review-laz
 ID: ADR-require-independent-review-rounds-before-closure-8ry
 Kind: adr
 Name: Require independent review rounds before closure
-Status: Accepted
+Status: Superseded
 Description: ""
 Components: [cli, workflow, rules]
 DependsOn: []

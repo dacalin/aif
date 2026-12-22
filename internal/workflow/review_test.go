@@ -125,3 +125,24 @@ func TestReviewBudget(t *testing.T) {
 		t.Fatal("history edit")
 	}
 }
+
+func TestScopedReviewPolicy(t *testing.T) {
+	m, p, r := reviewExample()
+	policy := ReviewPolicy{Names: append(DefaultReviews(), "audit"), Advisory: map[string]bool{"audit": true}}
+	r.Results = append(r.Results, ReviewResult{Rule: "documentation-consistency", Verdict: "pass", Evidence: "API matches"})
+	if _, err := m.EvaluateReview(p.ID, r, "token", policy); err == nil {
+		t.Fatal("missing advisory result")
+	}
+	r.Results = append(r.Results, ReviewResult{Rule: "audit", Verdict: "pending", Evidence: "missing environment"})
+	if got, err := m.EvaluateReview(p.ID, r, "token", policy); err != nil || got != Accepted {
+		t.Fatal(got, err)
+	}
+	r.Results[3].Verdict = "pending"
+	if got, err := m.EvaluateReview(p.ID, r, "token", policy); err != nil || got != Proposed {
+		t.Fatal(got, err)
+	}
+	r.Results[4].Rule = "other"
+	if _, err := m.EvaluateReview(p.ID, r, "token", policy); err == nil {
+		t.Fatal("wrong scope")
+	}
+}

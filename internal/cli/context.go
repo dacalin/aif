@@ -18,6 +18,7 @@ import (
 )
 
 type ruleContext struct {
+	Reviewer string `json:"reviewer,omitempty"`
 	documents.Guide
 	Type     config.RuleType `json:"type"`
 	Required bool            `json:"required"`
@@ -58,7 +59,7 @@ func (app *App) showContext(id string) {
 	for _, c := range checks {
 		g := app.guide(rulePath(c.Name, c.Rule), c.Name, full || key != "")
 		ctx.Documentation = append(ctx.Documentation, g.Path)
-		r := ruleContext{Guide: g, Type: c.Type, Required: c.Required, Events: c.Events, Argv: c.Argv, Package: c.Package, Empty: c.Empty}
+		r := ruleContext{Reviewer: app.reviewer(c.Name), Guide: g, Type: c.Type, Required: c.Required, Events: c.Events, Argv: c.Argv, Package: c.Package, Empty: c.Empty}
 		if c.Timeout != 0 {
 			r.Timeout = c.Timeout.String()
 		}
@@ -100,7 +101,7 @@ func (app *App) contextRecords(ctx *projectContext, id string, full bool) {
 			continue
 		}
 		ctx.Related = append(ctx.Related, d)
-		if needsBody(d, id, full) {
+		if needsBody(d, id, full) || ctx.Item == d {
 			record, err := documents.Parse(d.Path, read(d.Path))
 			check(err)
 			ctx.Bodies[d.ID] = record.Body
@@ -193,6 +194,12 @@ func renderDocument(source, kind string, full bool, body string) string {
 func (ctx projectContext) record(d *Doc, missingApproval bool) string {
 	b := new(strings.Builder)
 	fmt.Fprintf(b, "\n### %s · %s (%s)\n\n", d.ID, d.Name, d.Status)
+	if d.SupersededBy != "" {
+		fmt.Fprintf(b, "Superseded by %s\n", d.SupersededBy)
+	}
+	if len(d.Supersedes) > 0 {
+		fmt.Fprintf(b, "Supersedes %s\n", strings.Join(d.Supersedes, ", "))
+	}
 	if missingApproval {
 		b.WriteString("Human approval missing or stale.\n")
 	}

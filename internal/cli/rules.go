@@ -98,9 +98,13 @@ func (app *App) runChecks(event config.Event, id string) {
 	if !event.Valid() {
 		fail("provide a supported --event")
 	}
+	app.checkScope(app.eventScope(event, id), id)
+}
+
+func (app *App) eventScope(event config.Event, id string) rules.Scope {
 	q := rules.Scope{Event: event}
 	if id != "" {
-		q.Components = app.get(id).Components
+		q.Components = append([]string{}, app.get(id).Components...)
 		if id == parent(id) {
 			for _, t := range app.docs.Children(id, workflow.Task) {
 				q.Components = append(q.Components, t.Components...)
@@ -116,7 +120,7 @@ func (app *App) runChecks(event config.Event, id string) {
 		q.Paths, err = gitclient.Changed(app.base(), event == config.CI)
 		check(err)
 	}
-	app.checkScope(q, id)
+	return q
 }
 
 func (app *App) manualChecks() {
@@ -147,6 +151,9 @@ func (app *App) checkScope(q rules.Scope, id string) {
 				events = append(events, string(event))
 			}
 			line := fmt.Sprintf("%s: %s (required=%t, events=%s)", r.Name, r.Type, r.Required, strings.Join(events, ","))
+			if role := app.reviewer(r.Name); role != "" {
+				line += " reviewer=" + role
+			}
 			app.report.Checks = append(app.report.Checks, line)
 			fmt.Fprintln(w, line)
 		}

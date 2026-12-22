@@ -8,20 +8,22 @@ import (
 )
 
 type Record struct {
-	ID          string         `yaml:"ID"`
-	Kind        Kind           `yaml:"Kind"`
-	Name        string         `yaml:"Name"`
-	Status      Status         `yaml:"Status"`
-	Description string         `yaml:"Description"`
-	Components  []string       `yaml:"Components,flow"`
-	DependsOn   []string       `yaml:"DependsOn,flow"`
-	Extra       map[string]any `yaml:",inline" json:"Metadata,omitempty"`
-	Path        string         `yaml:"-"`
-	Ready       bool           `yaml:"-"`
-	BlockedBy   []string       `yaml:"-"`
-	Worktree    string         `yaml:"-" json:",omitempty"`
-	Branch      string         `yaml:"-" json:",omitempty"`
-	Body        string         `yaml:"-" json:"-"`
+	SupersededBy string         `yaml:"SupersededBy,omitempty" json:",omitempty"`
+	Supersedes   []string       `yaml:"Supersedes,flow,omitempty" json:",omitempty"`
+	ID           string         `yaml:"ID"`
+	Kind         Kind           `yaml:"Kind"`
+	Name         string         `yaml:"Name"`
+	Status       Status         `yaml:"Status"`
+	Description  string         `yaml:"Description"`
+	Components   []string       `yaml:"Components,flow"`
+	DependsOn    []string       `yaml:"DependsOn,flow"`
+	Extra        map[string]any `yaml:",inline" json:"Metadata,omitempty"`
+	Path         string         `yaml:"-"`
+	Ready        bool           `yaml:"-"`
+	BlockedBy    []string       `yaml:"-"`
+	Worktree     string         `yaml:"-" json:",omitempty"`
+	Branch       string         `yaml:"-" json:",omitempty"`
+	Body         string         `yaml:"-" json:"-"`
 }
 
 type Records map[string]*Record
@@ -57,8 +59,11 @@ func (d *Record) Approved() bool {
 	if d.Status == Rejected || d.Status == Superseded {
 		return true
 	}
+	return d.Status == Accepted && d.validApproval()
+}
+func (d *Record) validApproval() bool {
 	a := decisions.Approval{Reviewer: d.Metadata("Reviewer"), Reference: d.Metadata("Reference"), Digest: d.Metadata("Digest")}
-	return d.Status == Accepted && a.Valid(d.ApprovalDigest())
+	return a.Valid(d.ApprovalDigest())
 }
 
 func (d *Record) Approve(a decisions.Approval) {

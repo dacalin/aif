@@ -55,7 +55,7 @@ func (m Records) checkImpact(id, body string) error {
 	}
 	linked := false
 	for _, d := range m {
-		if d.Kind != ADR || d.Work() != id || d.Status != Accepted {
+		if d.Kind != ADR || d.Work() != id || d.Status != Accepted && d.Status != Superseded {
 			continue
 		}
 		if !d.Approved() || !strings.Contains(assessment, d.ID) {

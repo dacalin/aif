@@ -28,15 +28,16 @@ func (app *App) independentReview() bool {
 }
 
 func (app *App) validateReviewConfig() {
+	app.validateAssignments()
 	if !app.independentReview() {
 		return
 	}
 	if app.cfg.ReviewMaxRounds < 1 {
 		fail("set reviewMaxRounds to a positive integer")
 	}
-	for _, name := range workflow.ReviewRules() {
+	for _, name := range app.requiredReviews() {
 		r := app.cfg.Rules[name]
-		if !contains(app.cfg.Global, name) || r.Type != config.Skill || !r.Required || !slices.Contains(r.Events, config.BeforeClose) {
+		if app.reviewer(name) != "independent" || !contains(app.cfg.Global, name) || r.Type != config.Skill || !r.Required || !slices.Contains(r.Events, config.BeforeClose) {
 			fail("expected required global before_close skill %s", name)
 		}
 	}
@@ -58,7 +59,7 @@ func (app *App) recordReview(d *Doc, rule string) {
 		app.independentRound(d)
 		return
 	}
-	if app.independentReview() && contains(workflow.ReviewRules(), rule) {
+	if app.reviewer(rule) == "independent" {
 		fail("independent review required, use review ID --prepare")
 	}
 	app.review(d, rule)
@@ -77,23 +78,24 @@ func (app *App) independentRound(p *Doc) {
 	source := snapshot()
 	limit := app.cfg.ReviewMaxRounds
 	check(app.docs.ReviewReady(p, source, limit))
-	scope := app.docs.ReviewStamp(p, source)
+	policy := app.reviewPolicy(p.ID)
+	scope := app.reviewScope(p, source, policy)
 	round := len(app.docs.Children(p.ID, workflow.Review)) + 1
-	rubrics := app.reviewRubrics()
+	rubrics := app.reviewRubrics(policy.Names)
 	encoded, err := json.Marshal(rubrics)
 	check(err)
 	token := hash(append([]byte(scope+p.Metadata("ReviewHistory")), encoded...))
 	if app.opt["prepare"] != "" {
-		output(map[string]any{"id": p.ID, "round": round, "limit": limit, "snapshot": token, "rules": workflow.ReviewRules()})
+		output(map[string]any{"id": p.ID, "round": round, "limit": limit, "snapshot": token, "rules": policy.Names})
 		return
 	}
 	report := readReport(app.opt["report"])
-	outcome, err := app.docs.ReviewOutcome(p.ID, report, token)
+	outcome, err := app.docs.EvaluateReview(p.ID, report, token, policy)
 	check(err)
-	if !maps.Equal(rubrics, app.reviewRubrics()) {
+	if !maps.Equal(rubrics, app.reviewRubrics(policy.Names)) {
 		fail("stale review rubrics")
 	}
-	if snapshot() != source {
+	if snapshot() != source || app.reviewScope(p, source, app.reviewPolicy(p.ID)) != scope {
 		fail("source changed during review submission")
 	}
 	record := app.docs.ReviewRecord(p, report, outcome, formatReview(report), time.Now())
@@ -143,12 +145,14 @@ func (app *App) reviewMetadata(d *Doc) map[string]any {
 	if !app.independentReview() || !d.Kind.Parent() || d.Metadata("ReviewScope") == "" {
 		return meta
 	}
-	if app.docs.ReviewStamp(d, d.Metadata("Tested")) == d.Metadata("ReviewScope") && app.docs.ReviewHistory(d.ID) == d.Metadata("ReviewHistory") {
+	if app.reviewScope(d, d.Metadata("Tested"), app.reviewPolicy(d.ID)) == d.Metadata("ReviewScope") && app.docs.ReviewHistory(d.ID) == d.Metadata("ReviewHistory") {
 		return meta
 	}
 	filtered := maps.Clone(meta)
-	for _, name := range workflow.ReviewRules() {
-		delete(filtered, "Review-"+name)
+	for name := range app.cfg.Rules {
+		if app.reviewer(name) == "independent" {
+			delete(filtered, "Review-"+name)
+		}
 	}
 	return filtered
 }
@@ -160,16 +164,16 @@ func (app *App) requireReview(p *Doc) {
 	if p.Metadata("ReviewOutcome") != string(workflow.Accepted) || p.Metadata("ReviewHistory") == "" {
 		fail("pending review for %s (%s), inspect aif context %s --full", p.ID, p.Status, p.ID)
 	}
-	if app.docs.ReviewStamp(p, snapshot()) != p.Metadata("ReviewScope") {
+	if app.reviewScope(p, snapshot(), app.reviewPolicy(p.ID)) != p.Metadata("ReviewScope") {
 		fail("stale review, rerun integration and request a new review")
 	}
 	check(app.docs.CheckReviewHistory(p))
 }
 
 // Configured rubrics may live outside the source snapshot.
-func (app *App) reviewRubrics() map[string]string {
+func (app *App) reviewRubrics(names []string) map[string]string {
 	hashes := map[string]string{}
-	for _, name := range workflow.ReviewRules() {
+	for _, name := range names {
 		digest, err := rules.Rubric(app.cfg.Rules[name].Source)
 		check(err)
 		hashes[name] = digest

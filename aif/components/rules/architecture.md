@@ -30,4 +30,6 @@ Uses the Go build cache. Review evidence belongs to work records. Honor timeouts
 
 ## Independent review
 
-Three required global before_close skills consume independent review evidence for integration tests, unit tests and plan compliance. Custom skill checks retain individual verdicts.
+Four required global before_close skills review integration tests, unit tests, plan compliance and documentation consistency. Custom independent rules join the same report when selected. Ordinary skills default to implementer. Only skills accept reviewer and independent skills must specify before_close alone.
+
+Selection deduplicates global and component bindings. The CLI orders the defaults first, then selected custom skills. See [review assignment](../../adr/ADR-assign-independent-checks-by-rule-and-require-documentation-review-laz.md) and [ADR history](../../adr/ADR-preserve-approved-adr-history-through-explicit-supersession-9nq.md).

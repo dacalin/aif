@@ -33,3 +33,5 @@ Uses a checkout lock for workflow writers, the skills manifest for safe updates 
 ## Independent review
 
 The review command emits a preparation token and accepts a single JSON report through stdin or a file. The host supplies the delegated reviewer and returns its findings to the implementing agent.
+
+The CLI exposes effective skill assignments in context and check listings. It fingerprints guidance and ADRs separately from integration so stale reviews cannot close work. The adr supersede command writes reciprocal links atomically through the recoverable document store. See [review assignment](../../adr/ADR-assign-independent-checks-by-rule-and-require-documentation-review-laz.md) and [ADR history](../../adr/ADR-preserve-approved-adr-history-through-explicit-supersession-9nq.md).

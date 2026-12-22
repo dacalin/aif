@@ -146,7 +146,7 @@ func TestReviewLimit(t *testing.T) {
 
 func TestReviewerUpgrade(t *testing.T) {
 	p := fixture(t)
-	for _, name := range workflow.ReviewRules() {
+	for _, name := range workflow.DefaultReviews() {
 		path := "aif/rules/" + name + "/SKILL.md"
 		if string(read(filepath.Join(p.dir, path))) != string(read(filepath.Join("..", "..", path))) {
 			t.Fatal(name)

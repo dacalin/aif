@@ -197,6 +197,10 @@ components:
 - Bind results to the relevant source, tests, rule and config digest, excluding mutable status and report fields. Invalidate stale results. Keep concise summaries in Git and raw logs local. Avoid secrets in evidence.
 - Reading a repository or initializing it must never execute project-supplied checks. Run checks only in trusted workspaces or isolated CI with appropriate permissions. Treat rule changes as executable code in review.
 
+### Reviewer assignment and documentation consistency
+
+See the [reviewer contract](reviewer-assignment.md) for rule ownership, the closure review, ADR replacement and migration requirements.
+
 ### Project-specific Go checks
 
 Keep rule source and its own Go module under `aif/rules/` so a Python, Java or TypeScript project can compile rules without modifying its application dependencies. Build from the module root, pin dependencies and cache binaries by source, dependency versions, Go version and target platform. CI runs `aif check --event ci` to build and execute selected binaries and return a nonzero exit code for required failures or execution errors. A compiled check can also run directly with the documented JSON input contract.
@@ -246,6 +250,7 @@ Examples assume existing IDs. Creation prints the assigned ID. Make `aif init` s
 | `aif-implement` | Read context, select ready work, implement, unit test and run task checks |
 | `aif-integrate` | Create and run integration tests, handle failures and close eligible work |
 | `aif-suggest-rules` | Inspect repository evidence and rank missing checks without making edits |
+| `aif-audit-docs` | Read-only project-wide documentation audit |
 | `aif-create-rule` | Recommend a command, Go or skill rule, confirm the proposal with the user, then implement and verify |
 | `aif-create-review` | Use the confirmed creation workflow for an explicitly requested review rubric |
 | `aif-review` | Apply a selected rubric and record findings with evidence |

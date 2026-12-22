@@ -5,7 +5,7 @@ description: Review the current work against the requested skill rubric in aif/c
 
 # Review the current work
 
-For the three independent checks in 0.0.4 and later (integration-test-quality, unit-test-quality and plan-compliance), use [aif-integrate](../aif-integrate/SKILL.md) Step 5 to delegate one [aif-reviewer](../aif-reviewer/SKILL.md) subagent. Do not record individual verdicts for these checks.
+For independent rules (the three built-ins on 0.0.4–0.0.6, all skills assigned to independent on 0.0.7 and later), use [aif-integrate](../aif-integrate/SKILL.md) Step 5 to delegate one [aif-reviewer](../aif-reviewer/SKILL.md) subagent. Do not record individual verdicts for these checks.
 
 ## Step 1. Find the review rubric
 

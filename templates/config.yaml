@@ -1,12 +1,13 @@
 version: 1
-factoryVersion: "0.0.6"
+factoryVersion: "0.0.7"
 reviewMaxRounds: 7
 git:
     base: ""
-global: [integration-test-quality, unit-test-quality, plan-compliance]
+global: [integration-test-quality, unit-test-quality, plan-compliance, documentation-consistency]
 rules:
-  integration-test-quality: {type: skill, source: aif/rules/integration-test-quality/SKILL.md, required: true, events: [before_close]}
-  unit-test-quality: {type: skill, source: aif/rules/unit-test-quality/SKILL.md, required: true, events: [before_close]}
-  plan-compliance: {type: skill, source: aif/rules/plan-compliance/SKILL.md, required: true, events: [before_close]}
+  integration-test-quality: {type: skill, reviewer: independent, source: aif/rules/integration-test-quality/SKILL.md, required: true, events: [before_close]}
+  unit-test-quality: {type: skill, reviewer: independent, source: aif/rules/unit-test-quality/SKILL.md, required: true, events: [before_close]}
+  documentation-consistency: {type: skill, reviewer: independent, source: aif/rules/documentation-consistency/SKILL.md, required: true, events: [before_close]}
+  plan-compliance: {type: skill, reviewer: independent, source: aif/rules/plan-compliance/SKILL.md, required: true, events: [before_close]}
 components: {}
 tests: {}

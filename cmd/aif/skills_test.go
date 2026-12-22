@@ -12,7 +12,7 @@ import (
 func TestSkillsUpgrade(t *testing.T) {
 	names := []string{
 		"aif-create-feature", "aif-investigate", "aif-implement", "aif-integrate", "aif-review",
-		"aif-create-rule", "aif-create-review", "aif-suggest-rules", "aif-learn", "aif-migrate", "aif-reviewer",
+		"aif-create-rule", "aif-create-review", "aif-suggest-rules", "aif-learn", "aif-audit-docs", "aif-migrate", "aif-reviewer",
 	}
 	p := fixture(t)
 	const manifest = "aif/.skills.yaml"
