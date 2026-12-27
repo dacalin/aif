@@ -10,7 +10,7 @@ This project builds the `aif` CLI and uses it to track changes. The executable s
 | User interface | [cli](../internal/cli/), [output](../internal/output/) | Invocation state, coordination and reports |
 | Git | [git](../internal/git/), [worktree](../internal/worktree/) | Changed paths, source fingerprints and combined status |
 
-Resolve material questions with the user before submitting a feature or issue plan for approval. See [planning questions](../README.md#resolve-planning-questions-003).
+Resolve material questions with the user before submitting a feature or issue plan for approval. See [planning questions](../docs/guide.md#resolve-planning-questions-003).
 
 ## Before handoff
 
@@ -27,6 +27,6 @@ Resolve material questions with the user before submitting a feature or issue pl
 
 ## Independent review
 
-The host delegates a single independent reviewer per round before closing work. See the [review workflow](../README.md#independent-review-004).
+The host delegates a single independent reviewer per round before closing work. See the [review workflow](../docs/guide.md#independent-review-004).
 
 Use the ordered list returned by `aif review PARENT --prepare`. The [reviewer contract](../docs/reviewer-assignment.md) covers four required checks including documentation consistency, component-specific rules and ADR supersession. Use [aif-audit-docs](../skills/aif-audit-docs/SKILL.md) for a read-only project-wide audit.

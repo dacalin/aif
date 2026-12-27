@@ -12,7 +12,7 @@ Markdown remains authoritative. The YAML header has typed kinds and statuses. Un
 
 Reopening a task invalidates its dependent tasks. Local list and context queries read bounded headers, except for ADR bodies used to verify approval. Cross-worktree queries compare complete records to detect divergent edits.
 
-The `documents` package stages related writes in `aif/.pending.json`. It validates previous file hashes and atomically replaces individual files before an optional archive move. This enables recovery after interruption. It does not provide isolation between independent clones. A checkout lock serializes CLI writers. See the [recovery instructions](../README.md#recover-an-interrupted-update).
+The `documents` package stages related writes in `aif/.pending.json`. It validates previous file hashes and atomically replaces individual files before an optional archive move. This enables recovery after interruption. It does not provide isolation between independent clones. A checkout lock serializes CLI writers. See the [recovery instructions](../docs/guide.md#recover-an-interrupted-update).
 
 ## Test evidence
 

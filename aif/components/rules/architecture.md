@@ -15,7 +15,7 @@ Launches configured argv and builds local Go rules. Collects stdout, stderr, exi
 
 ## Persistence and contracts
 
-Uses the Go build cache. Review evidence belongs to work records. Honor timeouts and report failures. No database or message broker is required. See the [CLI reference](../../../README.md).
+Uses the Go build cache. Review evidence belongs to work records. Honor timeouts and report failures. No database or message broker is required. See the [CLI reference](../../../docs/guide.md).
 
 ## Development conventions
 

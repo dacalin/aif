@@ -17,7 +17,7 @@ Domain methods return state changes and errors. The storage adapter persists rel
 
 Planning questions block the parent until resolved. Submission binds human plan approval to the plan and all recorded resolutions. Reapproval restores the phase derived from the tasks.
 
-Markdown is authoritative. Check previous hashes and recover interrupted edits from aif/.pending.json. Preserve unknown metadata. Changing approved scope requires renewed approval. See the [CLI reference](../../../README.md).
+Markdown is authoritative. Check previous hashes and recover interrupted edits from aif/.pending.json. Preserve unknown metadata. Changing approved scope requires renewed approval. See the [CLI reference](../../../docs/guide.md).
 
 ## Development conventions
 

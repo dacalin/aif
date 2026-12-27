@@ -1,6 +1,6 @@
 # AI Factory implementation plan
 
-Design and roadmap · See the [README](../README.md) for implemented commands and first-iteration limits.
+Design and roadmap · See the [technical guide](guide.md) for implemented commands and current limits.
 
 ## First useful outcome
 

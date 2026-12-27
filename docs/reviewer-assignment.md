@@ -1,6 +1,6 @@
 # Reviewer assignment and documentation consistency
 
-**Available in 0.0.7.** Follow the [review workflow](../README.md#independent-review-004). Read the exact list from `aif review PARENT --prepare`. Projects on 0.0.4 through 0.0.6 keep the original three checks. Use the [migration guide](../migrations/v0.0.7/MIGRATION.md) before configuring assignments.
+**Available in 0.0.7.** Follow the [review workflow](guide.md#independent-review-004). Read the exact list from `aif review PARENT --prepare`. Projects on 0.0.4 through 0.0.6 keep the original three checks. Use the [migration guide](../migrations/v0.0.7/MIGRATION.md) before configuring assignments.
 
 ## Step 1. Assign each skill rule
 
