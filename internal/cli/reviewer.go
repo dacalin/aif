@@ -110,6 +110,7 @@ func (app *App) independentRound(p *Doc) {
 		stampReview(p, result.Rule, result.Verdict, record.ID+" "+result.Rule+" ("+result.Verdict+")", source, rubrics[result.Rule])
 	}
 	save(record, p)
+	parentState(p)
 	app.show(p)
 }
 

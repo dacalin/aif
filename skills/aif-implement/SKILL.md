@@ -26,6 +26,8 @@ Answer questions without edits or a task. For every code change, including a one
 
 ## Step 2. Implement the selected task
 
+When the CLI supports activity, declare resumed work with `aif activity TASK implementing`. Use `aif activity TASK documenting` when writing results and `aif activity TASK end` before an idle pause. Tests and finish publish their own phases. Use only non-sensitive labels. Timing failures do not change the required workflow.
+
 - Read the task's acceptance criteria. Implement only its scope.
 - Update the task notes. On 0.0.3 and later, record routine implementation choices with `aif decision add PARENT NAME --routine`.
 - If a material question arises, **pause the entire item**. Use `aif decision add PARENT "Question?"` and follow the planning or investigation skill to collect a real answer, update the plan, resubmit and obtain renewed approval before resuming.

@@ -28,9 +28,13 @@ The Go toolchain owns build invalidation. An invocation shares one fingerprint a
 
 ## Worktree view
 
+[Local Git integration status](adr/ADR-separate-local-git-integration-status-from-workflow-completion-231.md) is independent of task completion. The worktree inventory joins local heads to checkouts and caches comparisons by commit pair within one invocation. Git previews divergent histories with merge-tree, which can create Git objects without modifying the index or files. Interactive status --fetch optionally updates the selected remote-tracking base asynchronously at startup and every five minutes.
+
 Git provides committed records through one tree listing and a batch of blob reads for each distinct base. The dashboard reuses these records per query, resolves local edits by ID and shows competing versions explicitly. Status queries tolerate missing bases and show unknown ancestry. Event checks stop if the configured comparison cannot be computed in a Git repository.
 
 ## Live status
+
+[Local activity and timing history](adr/ADR-keep-activity-and-timing-history-local-and-independent-of-workflow-evidence-scf.md) is independent of Markdown and evidence. The CLI observes workflow commands, the rules engine emits concurrent callbacks and the worktree adapter atomically stores per-checkout, per-ID histories in the Git common directory. Agent declarations are explicit and expire. The output package computes wall time separately from parallel rule durations. See [activity contracts](../docs/guide.md#activity-and-timing-history).
 
 Interactive status owns a foreground timer for the lifetime of the command. The CLI reloads configuration, records and worktree comparisons on each tick. Reads run sequentially without taking the workflow writer lock. A failed refresh leaves the previous snapshot visible with its timestamp and a warning.
 

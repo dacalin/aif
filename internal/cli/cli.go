@@ -16,6 +16,7 @@ import (
 	gitclient "ai-factory/internal/git"
 	reporting "ai-factory/internal/output"
 	"ai-factory/internal/workflow"
+	"ai-factory/internal/worktree"
 	"ai-factory/migrations"
 
 	"gopkg.in/yaml.v3"
@@ -103,7 +104,11 @@ const help = `aif — repository workflows for AI-assisted development
   adr supersede OLD --by NEW
   plan submit ID | adr add ID NAME | approve ID --by NAME --ref REFERENCE
   list [--kind task] [--status TODO] [--ready] [--all-worktrees]
-  status [ID] [--current] [--include-merged] | validate
+  stats [ID] [--json]
+  activity ID planning|implementing|documenting|reviewing|end [--detail LABEL]
+  branches [--pending | --merged | --cleanup] [--base REF] [--json]
+  status [ID] [--current] [--include-merged] [--fetch] | validate
+      --fetch updates the remote-tracking base every five minutes in interactive status.
       Terminal status refreshes every 5s until Ctrl+C. Redirect or use --json for one snapshot.
   context [ID] [--component NAME] [--full] [--json] | context --rule NAME [--json]
   migrations [--json]
@@ -140,10 +145,15 @@ func Run(args []string) (exit int) {
 		return
 	}
 	cmd := a[0]
+	app.command = cmd
+	timingArgs(cmd, a, app.opt)
+	app.branchOptions(a)
 	app.validateCheckOptions(cmd, a)
 	app.validateCommandOptions(cmd)
 	app.validateReviewArgs(a)
-	app.validatePlanningArgs(a)
+	if cmd != "branches" {
+		app.validatePlanningArgs(a)
+	}
 	if cmd == "adr" {
 		validateADRArgs(a, app.opt["by"])
 	}
@@ -172,10 +182,12 @@ func (app *App) loadConfig() {
 
 type Doc = workflow.Record
 type App struct {
-	opt    map[string]string
-	cfg    config.Config
-	docs   workflow.Records
-	report reporting.Report
+	command   string
+	inventory *worktree.Inventory
+	opt       map[string]string
+	cfg       config.Config
+	docs      workflow.Records
+	report    reporting.Report
 }
 
 func (app *App) parseArgs(args []string) []string {
@@ -188,9 +200,9 @@ func (app *App) parseArgs(args []string) []string {
 		}
 		k := s[2:]
 		switch k {
-		case "prepare", "routine", "pending", "full", "json", "ready", "current", "all-worktrees", "include-merged", "worktree", "dry-run", "explain", "help", "all", "list":
+		case "fetch", "merged", "cleanup", "prepare", "routine", "pending", "full", "json", "ready", "current", "all-worktrees", "include-merged", "worktree", "dry-run", "explain", "help", "all", "list":
 			app.opt[k] = "yes"
-		case "report", "answer", "replacement", "rule", "agent", "base", "components", "description", "after", "kind", "status", "component", "by", "ref", "reason", "event", "task", "verdict", "evidence":
+		case "detail", "report", "answer", "replacement", "rule", "agent", "base", "components", "description", "after", "kind", "status", "component", "by", "ref", "reason", "event", "task", "verdict", "evidence":
 			i++
 			if i >= len(args) {
 				fail("missing --%s value", k)
@@ -221,6 +233,9 @@ func (app *App) validateCheckOptions(cmd string, a []string) {
 }
 
 func (app *App) validateCommandOptions(cmd string) {
+	if app.opt["fetch"] != "" && (cmd != "status" || app.opt["current"] != "" || app.opt["json"] != "") {
+		fail("--fetch requires interactive status across worktrees")
+	}
 	if app.opt["worktree"] != "" && cmd != "new" && cmd != "start" {
 		fail("--worktree requires new or start")
 	}
@@ -250,20 +265,19 @@ func (app *App) dispatch(cmd string, a []string) {
 		return
 	}
 	switch cmd {
-	case "status", "list", "context":
+	case "stats":
+		app.stats(a[1])
+		return
+	case "activity":
+		app.activity(a[1], a[2])
+		return
+	case "branches", "status", "list", "context":
 		app.query(cmd, a[1])
 		return
 	case "validate":
 		app.audit()
 	case "check":
-		if app.opt["event"] == "ci" {
-			app.audit()
-		}
-		if app.opt["event"] == "" {
-			app.manualChecks()
-		} else {
-			app.runChecks(config.Event(app.opt["event"]), app.opt["task"])
-		}
+		app.checkCommand()
 	default:
 		app.workflow(cmd, a[1], a[2], a[3])
 		return
@@ -307,7 +321,7 @@ func (app *App) withProject(cmd string, a []string, root string) {
 		app.migrations()
 		return
 	}
-	if !(cmd == "decision" && a[1] == "list") && !contains([]string{"list", "status", "context", "validate", "check"}, cmd) {
+	if !(cmd == "decision" && a[1] == "list") && !contains([]string{"stats", "branches", "list", "status", "context", "validate", "check"}, cmd) {
 		if e := os.Mkdir("aif/.lock", 0700); e != nil {
 			fail("cannot lock project: %v", e)
 		}
@@ -353,5 +367,16 @@ func validateADRArgs(args []string, by string) {
 	}
 	if args[1] == "supersede" && (len(args) != 3 || by == "") {
 		fail("expected adr supersede OLD --by NEW")
+	}
+}
+
+func (app *App) checkCommand() {
+	if app.opt["event"] == "ci" {
+		app.audit()
+	}
+	if app.opt["event"] == "" {
+		app.manualChecks()
+	} else {
+		app.runChecks(config.Event(app.opt["event"]), app.opt["task"])
 	}
 }

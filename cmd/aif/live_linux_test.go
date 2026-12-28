@@ -120,3 +120,40 @@ func TestLiveStatus(t *testing.T) {
 		t.Fatal("left project locked")
 	}
 }
+
+func TestFetchBaseDashboard(t *testing.T) {
+	p := fixture(t)
+	p.run(true, "git", "init", "--bare", "../upstream")
+	p.run(true, "git", "push", "../upstream", "dev", "dev:other")
+	p.run(true, "git", "remote", "add", "origin", "../upstream")
+	p.cli("status", "--base", "origin/dev", "--json")
+	if refs := p.run(true, "git", "branch", "-r"); refs != "" {
+		t.Fatal(refs)
+	}
+	master, slave := dashboardPTY(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestEntry$", "aif", "status", "--base", "origin/dev", "--fetch")
+	cmd.Dir = p.dir
+	cmd.Env = append(os.Environ(), "AIF_TEST_CHILD=yes", "TERM=xterm", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
+	cmd.Stdout = slave
+	check(cmd.Start())
+	slave.Close()
+	defer func() { cancel(); cmd.Wait() }()
+	reader := bufio.NewReader(master)
+	for {
+		line, err := reader.ReadString('\n')
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(line, "Fetch failed") {
+			t.Fatal(line)
+		}
+		if strings.Contains(line, "origin/dev @") && strings.TrimSpace(p.run(true, "git", "branch", "-r")) == "origin/dev" {
+			break
+		}
+	}
+	if p.run(true, "git", "rev-parse", "origin/dev") != p.run(true, "git", "rev-parse", "HEAD") {
+		t.Fatal("wrong remote head")
+	}
+}

@@ -27,7 +27,14 @@ func (app *App) query(cmd, id string) {
 		app.showContext(id)
 		return
 	}
+	if cmd == "status" || cmd == "branches" {
+		app.inventory = &worktree.Inventory{}
+	}
 	view := app.snapshot(cmd, id)
+	if cmd == "branches" {
+		app.showBranches(view)
+		return
+	}
 	jsonMode := app.opt["json"] != ""
 	if liveStatus(cmd, jsonMode, term.IsTerminal(int(os.Stdout.Fd())), os.Getenv("TERM")) {
 		if restore, ok := enableTerminal(); ok {
@@ -36,11 +43,25 @@ func (app *App) query(cmd, id string) {
 			return
 		}
 	}
+	if app.opt["fetch"] != "" {
+		fail("--fetch requires an interactive terminal")
+	}
 	if jsonMode {
-		output(map[string]any{"version": 1, "base": view.Base, "commit": view.Ref, "worktrees": view.Trees, "items": view.Filtered})
+		data := map[string]any{"version": 1, "base": view.Base, "commit": view.Ref, "worktrees": view.Trees, "items": view.Filtered}
+		if cmd == "status" {
+			data["activities"] = activities(view)
+		}
+		if view.Branches != nil {
+			data["branches"] = view.Branches
+			data["pending"] = view.Pending
+		}
+		output(data)
 		return
 	}
-	reporting.Dashboard(os.Stdout, view.Trees, view.Base, view.Ref, view.IncludeMerged, view.Items, view.Filtered)
+	if len(view.Branches) > 0 {
+		reporting.Branches(os.Stdout, view)
+	}
+	reporting.Dashboard(os.Stdout, view.Trees, view.Base, view.Ref, view.IncludeMerged, view.Items, view.Filtered, view.Activity)
 }
 
 // Reload into a fresh invocation so failed reads cannot change the last good view.
@@ -67,7 +88,7 @@ func (app *App) snapshot(cmd, id string) reporting.Snapshot {
 	var ws []tree
 	var ref string
 	items := app.docs.Sorted()
-	if app.opt["current"] == "" && (cmd == "status" || app.opt["all-worktrees"] != "") {
+	if app.opt["current"] == "" && (cmd == "status" || cmd == "branches" || app.opt["all-worktrees"] != "") {
 		ws = trees()
 		if base != "" {
 			ref, _ = git(".", "rev-parse", "--verify", "--end-of-options", base+"^{commit}")
@@ -85,7 +106,12 @@ func (app *App) snapshot(cmd, id string) reporting.Snapshot {
 			filtered = append(filtered, d)
 		}
 	}
-	return reporting.Snapshot{ReviewMaxRounds: app.cfg.ReviewMaxRounds, Base: base, Ref: ref, Trees: ws, Items: items, Filtered: filtered, IncludeMerged: app.opt["include-merged"] != ""}
+	result := reporting.Snapshot{ReviewMaxRounds: app.cfg.ReviewMaxRounds, Base: base, Ref: ref, Trees: ws, Items: items, Filtered: filtered, IncludeMerged: app.opt["include-merged"] != ""}
+	if cmd == "status" {
+		annotate(&result)
+	}
+	app.branchView(cmd, &result)
+	return result
 }
 
 func (app *App) matchesQuery(d *Doc, id string) bool {

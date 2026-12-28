@@ -23,6 +23,7 @@ func (app *App) planningCommand(cmd, action, id string) {
 	case "plan submit":
 		check(app.docs.Submit(d))
 		save(d)
+		parentState(d)
 	case "decision list":
 		app.listDecisions(d)
 		return
@@ -33,6 +34,7 @@ func (app *App) planningCommand(cmd, action, id string) {
 		}
 		check(app.docs.Resolve(d, app.opt["answer"], app.opt["by"], app.opt["ref"], status, app.opt["replacement"], time.Now()))
 		save(d, app.get(parent(id)))
+		parentState(app.get(parent(id)))
 	default:
 		fail("expected plan submit ID or decision add|list|resolve ID")
 	}

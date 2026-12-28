@@ -13,6 +13,8 @@ Read `aif context ID` and `aif context --rule RULE`. Find the requested skill ru
 
 ## Step 2. Inspect the changes
 
+With activity support, declare `aif activity ID reviewing --detail RULE` using only the non-sensitive rule name. Run `aif activity ID end` after recording the verdict or when interrupted. Timing failures never remove a review obligation.
+
 Inspect the actual changes against the rubric.
 
 ## Step 3. Record the verdict and evidence

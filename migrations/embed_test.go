@@ -76,3 +76,15 @@ func TestAssignmentMigration(t *testing.T) {
 		}
 	}
 }
+
+func TestBranchGuide(t *testing.T) {
+	guides, err := Pending("0.0.7")
+	if err != nil || len(guides) == 0 || guides[0].To != "0.0.8" || guides[0].Breaking {
+		t.Fatal(err, guides)
+	}
+	for _, part := range []string{"aif branches --pending", "aif status --fetch", "Roll back"} {
+		if !strings.Contains(guides[0].Content, part) {
+			t.Error(part)
+		}
+	}
+}

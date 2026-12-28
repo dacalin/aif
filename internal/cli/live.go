@@ -36,8 +36,13 @@ func (app *App) watchStatus(id string, initial reporting.Snapshot) error {
 	defer stop()
 	ticker := time.NewTicker(refreshInterval)
 	defer ticker.Stop()
+	var fetch fetchState
+	app.fetchUpdate(ctx, &fetch, &initial)
 	return watch(ctx, os.Stdout, withLiveDetails(initial), ticker.C, terminalScreen, func() (reporting.Snapshot, error) {
 		view, err := app.refreshStatus(id)
+		if err == nil {
+			app.fetchUpdate(ctx, &fetch, &view)
+		}
 		return withLiveDetails(view), err
 	})
 }

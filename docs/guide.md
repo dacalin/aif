@@ -56,7 +56,7 @@ For offline installation set `AIF_DIST_DIR` to a local bundle. It takes preceden
 
 ## Set up a consumer repository
 
-Run from the root of a trusted project. Replace `dev` with your integration branch. Use `origin/dev` to compare with its last fetched remote state. AI Factory never fetches automatically.
+Run from the root of a trusted project. Replace `dev` with your integration branch. Use `origin/dev` to compare with its last fetched remote state. Only interactive `aif status --fetch` requests a remote update.
 
 ```sh
 aif init --agent both --base dev --dry-run
@@ -87,7 +87,7 @@ Component scope combines global rules with the component bindings. Item scope in
 
 ### Upgrade an existing project
 
-Run `aif migrations` for embedded instructions or `aif migrations --json` for the pending guides in order. A missing factoryVersion denotes 0.0.1. The schema version stays at 1. Preview skill upgrades with `aif update --agent both --dry-run` and update your selected clients to install [aif-migrate](../skills/aif-migrate/SKILL.md). Ask the agent to run that skill. It reviews customizations, shows a migration plan and waits for approval. Updating skills alone leaves the project version unchanged. The [0.0.2 guide](../migrations/v0.0.2/MIGRATION.md) covers legacy rules, approvals, verification and rollback. The [0.0.3 guide](../migrations/v0.0.3/MIGRATION.md) covers planning questions and submission. The [0.0.4 guide](../migrations/v0.0.4/MIGRATION.md) adds the independent reviewer and its rubrics. The [0.0.5 guide](../migrations/v0.0.5/MIGRATION.md) checks existing installations, including agent instructions that `aif update` leaves untouched. The [0.0.6 guide](../migrations/v0.0.6/MIGRATION.md) adds follow-up tracking and prevention analysis. The [0.0.7 guide](../migrations/v0.0.7/MIGRATION.md) adds review assignments, documentation checks and ADR replacement.
+Run `aif migrations` for embedded instructions or `aif migrations --json` for the pending guides in order. A missing factoryVersion denotes 0.0.1. The schema version stays at 1. Preview skill upgrades with `aif update --agent both --dry-run` and update your selected clients to install [aif-migrate](../skills/aif-migrate/SKILL.md). Ask the agent to run that skill. It reviews customizations, shows a migration plan and waits for approval. Updating skills alone leaves the project version unchanged. The [0.0.2 guide](../migrations/v0.0.2/MIGRATION.md) covers legacy rules, approvals, verification and rollback. The [0.0.3 guide](../migrations/v0.0.3/MIGRATION.md) covers planning questions and submission. The [0.0.4 guide](../migrations/v0.0.4/MIGRATION.md) adds the independent reviewer and its rubrics. The [0.0.5 guide](../migrations/v0.0.5/MIGRATION.md) checks existing installations, including agent instructions that `aif update` leaves untouched. The [0.0.6 guide](../migrations/v0.0.6/MIGRATION.md) adds follow-up tracking and prevention analysis. The [0.0.7 guide](../migrations/v0.0.7/MIGRATION.md) adds review assignments, documentation checks and ADR replacement. The [0.0.8 guide](../migrations/v0.0.8/MIGRATION.md) covers branch reporting.
 
 For every release, copy [the migration template](../migrations/TEMPLATE.md) to `migrations/vX.Y.Z/MIGRATION.md`, even for a no-op upgrade. An agent must be able to migrate using the new binary and the consumer checkout alone. Include concrete merge instructions, observable success and failure cases, and recovery steps. Update `migrations.Current`, the scaffold and this project's marker together. Test the complete upgrade chain before tagging. Changes to an older guide reach new binaries only. Already migrated projects need a follow-up guide for any missed actions.
 
@@ -97,7 +97,7 @@ Edit `aif/config.yaml` to match your project. The following example assumes Pyth
 
 ```yaml
 version: 1
-factoryVersion: "0.0.7"
+factoryVersion: "0.0.8"
 reviewMaxRounds: 7
 git:
   base: dev
@@ -239,7 +239,7 @@ After a failed suite, diagnose it and repeat the test command. Use `aif reopen "
 
 New projects require one fresh, read-only subagent per round. [aif-integrate](../skills/aif-integrate/SKILL.md) coordinates the host. [aif-reviewer](../skills/aif-reviewer/SKILL.md) specifies the JSON response. Codex or Claude Code launches the subagent. AIF validates evidence and freshness, but cannot authenticate the reviewer or start a model. Without delegation, leave review pending.
 
-After integration passes, **Pending Review** appears on the dashboard. The reviewer checks integration tests first, unit tests second, then maps the approved plan and decisions to implementation and tests. On 0.0.7 the fourth required check compares documentation with the actual system. All four run at `before_close` after integration. Scoped independent skills follow in the same report. Individual `--verdict` submissions cannot satisfy them. Use `--report -` to read JSON from stdin. Never put temporary reports in the checkout because that changes the reviewed source.
+After integration passes, **Pending Review** appears on the dashboard. The reviewer checks integration tests first, unit tests second, then maps the approved plan and decisions to implementation and tests. From 0.0.7 the fourth required check compares documentation with the actual system. All four run at `before_close` after integration. Scoped independent skills follow in the same report. Individual `--verdict` submissions cannot satisfy them. Use `--report -` to read JSON from stdin. Never put temporary reports in the checkout because that changes the reviewed source.
 
 A saved report is available under `reviews/review-001.md` in the item directory and in `aif context ID --full`. Recording it does not mean it passed. Critical, Major and Minor findings on required rules cause **Changes Requested**. Return them to the implementer, reopen affected tasks, correct and retest, then delegate a new round. Suggestions and advisory checks do not block closure. Missing evidence on required checks stays pending. Changed source, work records or rubrics invalidate prior evidence.
 
@@ -291,7 +291,28 @@ The first ready task starts in that checkout. To choose a task, use `aif start F
 
 ## Worktrees and dashboard
 
+### Activity and timing history
+
+The live panel shows **elapsed / total** in local wall time. The first clock measures the current phase. The second runs from task start or parent creation until completion, including waits. After a successful handoff the source clock freezes and the linked parent retains the original start. Reopening completed work starts a new clock and retains earlier phase measurements. Unknown times display as `?` and use -1 milliseconds in JSON. A five-second refresh can miss a short phase, but completed samples remain in history.
+
+```text
+ID              ACTIVITY         TASKS  BRANCH    ELAPSED / TOTAL  NOTES / NAME
+F-api/T-004     Running Checks   3/4    api       1m43s / 18m22s   23/35 mypy, vet
+F-orders/T-001  Reviewing        0/1    orders    2m15s / 12m34s   Domain consistency
+```
+
+AIF observes workflow checks and test commands directly. **Tests Passed** means the suite finished successfully. **Running Checks** includes completed/selected counts and active rules, including parallel workers. **Fixing Checks** means a required result was missing or failed. Start checks are visible even while the task is TODO. Its total remains unknown until start succeeds. Check batches include skill evidence validation, whose duration is separate from the actual review. `aif finish TASK` prints wall time and up to three slowest checks. Standalone check queries do not change activity.
+
+Use `aif activity ID planning|implementing|documenting|reviewing` to declare work outside CLI commands. For example, run `aif activity TASK reviewing --detail "Domain consistency"`. Use brief, non-sensitive labels up to 80 characters. End with `aif activity ID end` or let the next workflow operation replace the declaration. Only the coordinator declares an independent review when delegating. Pending Review alone says nothing about whether a reviewer is running. Declared activity expires after 30 minutes and command observations after two hours. Refresh a long declaration while working. Interrupted observations are excluded from duration samples.
+
+`aif status --json` keeps workflow labels in items and adds activities with source, phase, detail, elapsed_ms, total_ms, completed, selected and active. Use `--current` to restrict the view. `aif list` continues to show persisted state. Unit Testing remains the eligibility state after a successful test until finish.
+
+`aif stats [ID] [--json]` reads local history across worktrees. A parent filter includes its tasks. Items show the current clocks, incomplete count and completed phase attempts, including waiting states. Rules aggregate completed batches across the selection, with counts, failures and total, integer mean and maximum milliseconds. Parallel durations overlap. Use Running Checks wall time for elapsed time. History measures observations, not active labor. No historical timing is inferred for pre-upgrade work.
+
+The CLI keeps private JSON files per checkout path and ID under `aif-timings` in the Git common directory. History survives linked checkout removal, stays local to the clone and is retained until manually removed. Treat stored paths and labels as local data. Stop writers and back up that directory before moving it aside to reset or recover corrupt timing data. Missing or unwritable Git metadata can prevent timing collection. Normal workflow commands remain usable and activity never grants approval or changes test evidence.
+
 ```sh
+aif stats
 aif new feature "Order retry" --worktree
 aif status
 aif status --include-merged
@@ -300,6 +321,15 @@ aif list --all-worktrees --component orders --json
 ```
 
 In an interactive terminal, `aif status` refreshes every five seconds. Press **Ctrl+C** to return to the shell. Restart any open dashboards after upgrading the CLI so they read the new configuration with the updated executable. The header shows overall task progress and the number of alerts. **Features & issues** shows open parents from planning until closure, even when every task is done. It shows progress and the latest recorded activity. Integration is ready after the last task, in progress while the checkout marks that parent as running, and has no recorded result if a pending run lost its marker. Pending Review covers both waiting and active review because delegation is external. Round numbers use the configured limit. A passed review stays visible until closure. These rows do not count as tasks.
+
+**Branches & worktrees** shows local heads (even without a checkout) and detached checkouts against `git.base` or `--base REF`. Remote-only branches are excluded. The dashboard hides clean merged rows unless you use `--include-merged`, keeps cleanup candidates visible and limits rows on small screens. Use `--current` to omit the inventory. Task filters do not narrow it.
+
+- `aif branches` lists all entries. Add `--json` for branch, head, worktree, status, ahead, behind, local, pending and merged fields. Status JSON also includes branches and a pending count when inventory is available. Unknown distances use -1.
+- `aif branches --pending` selects rows with commits ahead of the base except possible equivalent merges. Green **Ready to merge** indicates a changed, completed AIF parent with recorded integration and independent acceptance. Check for later changes before merging. **In progress** indicates open work. Blue **Pending merge** needs manual assessment.
+- Orange **Diverged** indicates commits on both sides. Git previews the merge with `git merge-tree --write-tree`. Red **Conflicts** indicates a conflicting preview or unmerged index. **Unknown** means evidence is unavailable. Orange **Possibly merged** means the preview produces the base tree, as can happen after a squash. Verify it manually.
+- `aif branches --merged` selects heads reachable from the base, even with local edits. Check LOCAL for dirtiness. Yellow **Uncommitted** highlights local changes. `aif branches --cleanup` selects clean integrated linked checkouts excluding locked, detached and base branches. AIF never merges or removes them.
+
+By default comparisons use local refs. With a remote-tracking base such as `origin/main`, interactive `aif status --fetch` fetches just that branch at startup and every five minutes. A failure shows a warning and leaves local comparisons available. Redirected output, JSON and `--current` reject this flag.
 
 **Open tasks** lists unfinished tasks with alerts at the top. **Done tasks** shows up to ten matching tasks, newest completion first. Each table shows its last successful refresh time in local time. Parent alerts appear in the parent table. Other notices, including worktree conflicts, appear above the tables.
 
@@ -311,7 +341,7 @@ In an interactive terminal, `aif status` refreshes every five seconds. Press **C
 
 If the screen is too small, use `aif status ID` to focus on one item or `aif list --all-worktrees` to see the full list. For a single snapshot, use `aif status --json` or redirect output with `aif status > status.txt`. Piped output, dumb terminals and `aif list` also return immediately.
 
-Worktree creation uses the committed base, creates a sibling checkout and prints its path. Open the agent there to implement the work. The dashboard compares each local checkout to its merge base and shows divergent records as conflicts. Clean integrated checkouts are hidden in the terminal. Inspect unconfirmed branches manually, especially after squash merges. Remove a linked checkout with `git worktree remove PATH` only after verifying integration and checking for local changes.
+Worktree creation uses the committed base, creates a sibling checkout and prints its path. Open the agent there to implement the work. The dashboard compares each local checkout to its merge base and shows divergent records as conflicts. Inspect unconfirmed branches manually, especially after squash merges. Remove a linked checkout with `git worktree remove PATH` only after verifying integration and checking for local changes.
 
 ## Follow-up corrections
 

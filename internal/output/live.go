@@ -28,6 +28,7 @@ const (
 )
 
 type row struct {
+	timers                                   string
 	completed                                time.Time
 	level                                    priority
 	id, status, progress, branch, name, note string
@@ -78,7 +79,7 @@ func (v Snapshot) tables() tables {
 	for _, d := range v.Filtered {
 		r := itemRow(d, progress[workflow.Parent(d.ID)])
 		if d.Kind.Parent() && d.Status != workflow.Done {
-			t.parents = append(t.parents, v.parentRow(d, r))
+			t.parents = append(t.parents, v.timedRow(d, v.parentRow(d, r)))
 			continue
 		}
 		if d.Kind != workflow.Task {
@@ -87,6 +88,7 @@ func (v Snapshot) tables() tables {
 			}
 			continue
 		}
+		r = v.timedRow(d, r)
 		if d.Status == workflow.Done {
 			r.completed = d.CompletedAt()
 			if r.completed.IsZero() {
@@ -152,6 +154,12 @@ func shortID(raw string, width int) string {
 }
 
 func (r row) line(width int) string {
+	if width < 72 && r.timers != "" {
+		return strings.Join([]string{shortID(r.id, min(18, max(9, width/4))), r.status, r.timers, r.note, r.name}, " ")
+	}
+	if r.timers != "" {
+		r.note = strings.TrimSpace(r.timers + "  " + r.note)
+	}
 	// Put actionable text first on compact displays.
 	if width < 72 {
 		return strings.TrimSpace(strings.Join([]string{r.note, r.id, r.status, r.progress, r.branch, r.name}, " "))
@@ -178,6 +186,14 @@ func (s Screen) style(level priority) string {
 		return ""
 	}
 	switch level {
+	case branchReady:
+		return "\x1b[92m"
+	case branchPending:
+		return "\x1b[94m"
+	case branchDiverged:
+		return "\x1b[38;5;208m"
+	case branchMerged:
+		return "\x1b[90m"
 	case urgent:
 		return "\x1b[97;41m"
 	case failed:
@@ -216,7 +232,7 @@ func (s Screen) Frame(v Snapshot, updated time.Time, refreshErr error) string {
 			base = fmt.Sprintf("  %s @ %.10s", v.Base, v.Ref)
 		}
 	}
-	line(fmt.Sprintf("AIF  %d alerts  %d/%d done  Ctrl+C exit  5s%s", t.alerts, t.totalDone, t.totalDone+len(t.open), base), active)
+	line(fmt.Sprintf("AIF  %d alerts  %d/%d done%s  Ctrl+C exit  5s%s", t.alerts, t.totalDone, t.totalDone+len(t.open), v.branchSummary(), base), active)
 	if refreshErr != nil {
 		line("STALE  "+refreshErr.Error(), urgent)
 	}
@@ -229,6 +245,7 @@ func (s Screen) Frame(v Snapshot, updated time.Time, refreshErr error) string {
 		}
 		line(r.line(width), r.level)
 	}
+	v.drawBranches(width, height, updated, line)
 	t.drawParents(width, height, updated, line)
 	t.draw(width, height, updated, line)
 	b.WriteString("\x1b[J")
@@ -251,7 +268,7 @@ func (t tables) draw(width, height int, updated time.Time, line func(string, pri
 	draw := func(title string, rows []row, n int) {
 		line(sectionTitle(title, rows, n, width, updated), active)
 		if headings {
-			line((row{id: "ID", status: "STATUS", progress: "TASKS", branch: "BRANCH", name: "NOTES / NAME"}).line(width), active)
+			line((row{id: "ID", status: "ACTIVITY", progress: "TASKS", branch: "BRANCH", name: "ELAPSED / TOTAL  NOTES / NAME"}).line(width), active)
 			if spare >= 4 {
 				line("", active)
 			}

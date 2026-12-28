@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
 	"ai-factory/internal/documents"
 	"ai-factory/internal/worktree"
@@ -56,13 +57,7 @@ func (app *App) startWorktree(id string) {
 	}
 	src, e := git(".", "rev-parse", "--show-toplevel")
 	check(e)
-	dir := ""
-	for _, w := range trees() {
-		if w.Branch == key {
-			dir = w.Path
-			break
-		}
-	}
+	dir := existingCheckout(key)
 	fresh := dir == ""
 	if fresh {
 		dir = app.createPlanTree(id, key)
@@ -97,6 +92,7 @@ func (app *App) startWorktree(id string) {
 		fail("%s is missing from existing worktree %s; no files overwritten", id, dir)
 	}
 	app.workflow("start", id, "", "")
+	resumeClock(src, key)
 }
 
 func (app *App) copyPlan(src, dir, key string) {
@@ -174,4 +170,85 @@ func (app *App) createPlanTree(id, key string) string {
 		ref = "HEAD"
 	}
 	return app.addTree(key, ref, true)
+}
+
+// Recover the recorded source even if the checkout was created by a
+// previous start that failed its checks. Never infer ownership from a name.
+func resumeClock(locked, key string) {
+	gd, err := git(".", "rev-parse", "--absolute-git-dir")
+	if err != nil {
+		return
+	}
+	data, err := os.ReadFile(filepath.Join(gd, "aif-handoff.json"))
+	if err != nil {
+		return
+	}
+	var hand handoff
+	if json.Unmarshal(data, &hand) != nil || hand.Hashes[key] == "" {
+		return
+	}
+	ws, err := worktree.List()
+	if err != nil {
+		return
+	}
+	if !ownsHandoff(ws, hand.Source, key) {
+		return
+	}
+	if hand.Source != locked {
+		lock := filepath.Join(hand.Source, "aif", ".lock")
+		if os.Mkdir(lock, 0700) != nil {
+			return
+		}
+		defer os.Remove(lock)
+	}
+	transferClock(hand.Source, key)
+}
+
+func ownsHandoff(ws []tree, source, key string) bool {
+	root, err := os.Getwd()
+	if err != nil || source == root {
+		return false
+	}
+	var from, to bool
+	for _, w := range ws {
+		if w.Path == source {
+			from = true
+		}
+		if w.Path == root && w.Branch == key {
+			to = true
+		}
+	}
+	return from && to
+}
+
+func transferClock(src, key string) {
+	target := worktree.LocalClock()
+	source := target
+	source.Root = src
+	h, e := source.Load(key)
+	if e != nil || h.Started.IsZero() || !h.Finished.IsZero() {
+		return
+	}
+	linked, e := target.Load(key)
+	if e != nil {
+		return
+	}
+	if !linked.Started.IsZero() && !linked.Started.Equal(h.Started) {
+		return
+	}
+	linked.Started = h.Started
+	if target.Save(linked) != nil {
+		return
+	}
+	h.Set(time.Now().UTC(), "Handed off", "state", "", "")
+	_ = source.Save(h)
+}
+
+func existingCheckout(key string) string {
+	for _, w := range trees() {
+		if w.Branch == key {
+			return w.Path
+		}
+	}
+	return ""
 }

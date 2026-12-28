@@ -64,7 +64,7 @@ func TestReviewerMigration(t *testing.T) {
 	}
 	p.edit("aif/config.yaml", "0.0.5", "0.0.6")
 	var last struct{ Pending []migrations.Guide }
-	if err := json.Unmarshal([]byte(p.cli("migrations", "--json")), &last); err != nil || len(last.Pending) != 1 || last.Pending[0].To != "0.0.7" {
+	if err := json.Unmarshal([]byte(p.cli("migrations", "--json")), &last); err != nil || len(last.Pending) != 2 || last.Pending[0].To != "0.0.7" {
 		t.Fatal(last, err)
 	}
 	_, block, ok := strings.Cut(last.Pending[0].Content, "```yaml\n")
@@ -74,6 +74,7 @@ func TestReviewerMigration(t *testing.T) {
 	}
 	p.put("aif/config.yaml", "version: 1\ngit: {base: dev}\n"+cfg)
 	p.cli("validate")
+	p.edit("aif/config.yaml", "0.0.7", "0.0.8")
 	if got := p.cli("migrations"); !strings.Contains(got, "0 pending migrations") {
 		t.Fatal(got)
 	}

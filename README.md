@@ -2,15 +2,17 @@
 
 **One terminal to follow every task across your Git worktrees.**
 
-Run Codex or Claude Code in separate worktrees. Keep `aif status` open to see what’s moving, what’s blocked and what needs your approval.
+Run Codex or Claude Code in separate worktrees. Keep `aif status` open to see what’s moving, which branches still need merging and what needs your approval.
 
 [Get started](#get-started) · [Download](https://github.com/dacalin/aif/releases/latest) · [Technical guide](docs/guide.md)
 
 ![Live aif status dashboard with three local branches. Invoices awaits plan approval, checkout has a failing unit test and search is in progress.](docs/images/aif-status.png)
 
-*Example from three local worktrees. The dashboard refreshes every five seconds.*
+*Example from three local worktrees. The dashboard refreshes every five seconds. Run `aif branches --pending` to include unmerged branches without a checkout.*
 
 In this example, **invoices** needs your approval (red), **checkout** has a failing test (yellow) and **search** is still moving. You know where to step in without interrupting three agents for updates.
+
+See how long each agent has spent in its current activity and how long the task has been open. Run `aif stats` to find slow checks and repeated failures across local worktrees.
 
 ## Give every agent the same rules
 

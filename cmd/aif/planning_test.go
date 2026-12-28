@@ -99,7 +99,7 @@ func TestPlanningSubmission(t *testing.T) {
 
 func TestPreSubmissionProject(t *testing.T) {
 	p := fixture(t)
-	p.edit("aif/config.yaml", "0.0.7", "0.0.2")
+	p.edit("aif/config.yaml", "0.0.8", "0.0.2")
 	p.edit("aif/config.yaml", "reviewer: independent", "")
 	id := strings.Fields(p.cli("new", "feature", "Before migration"))[0]
 	p.cli("decision", "add", id, "Legacy local record")

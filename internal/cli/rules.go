@@ -165,6 +165,9 @@ func (app *App) checkScope(q rules.Scope, id string) {
 		config.Skill:   rules.SkillRunner{Metadata: meta, Fingerprint: sync.OnceValues(gitclient.Snapshot)},
 	}}
 	preview := app.opt["explain"] != ""
+	end := app.observeChecks(&engine, id, string(q.Event), len(checks), preview, w)
 	batch := engine.Run(context.Background(), checks, rules.Input{Version: 1, ID: id, Event: q.Event, Components: comps, Paths: q.Paths}, preview)
-	check(app.report.Add(batch, w, preview, q.Event == config.Manual || app.opt["event"] != ""))
+	err = app.report.Add(batch, w, preview, q.Event == config.Manual || app.opt["event"] != "")
+	end(err)
+	check(err)
 }

@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"sort"
+	"strings"
 
 	"ai-factory/internal/documents"
 	"ai-factory/internal/git"
@@ -94,12 +95,13 @@ func (v View) Aggregate(ws []Tree) ([]*workflow.Record, error) {
 }
 
 func (v View) inspectTree(w *Tree) (string, bool) {
-	st, e := git.Run(w.Path, "status", "--porcelain")
+	st, e := git.Run(w.Path, "--no-optional-locks", "status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=none", "--no-renames", "-z")
 	if e != nil {
 		w.State = "inaccessible"
 		return "", false
 	}
 	w.Dirty = st != ""
+	w.Unmerged = unmerged(st)
 	ancestor := ""
 	if v.Ref != "" {
 		ancestor, e = git.Run(".", "merge-base", w.Head, v.Ref)
@@ -169,4 +171,17 @@ func (a aggregation) markDeleted(w *Tree, m, prior workflow.Records) {
 			a.rows[id].BlockedBy = append(a.rows[id].BlockedBy, "deleted in "+w.Branch)
 		}
 	}
+}
+
+func unmerged(status string) bool {
+	for _, line := range strings.Split(status, "\x00") {
+		if len(line) < 3 {
+			continue
+		}
+		switch line[:3] {
+		case "DD ", "AU ", "UD ", "UA ", "DU ", "AA ", "UU ":
+			return true
+		}
+	}
+	return false
 }

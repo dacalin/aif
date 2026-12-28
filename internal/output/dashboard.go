@@ -12,7 +12,7 @@ import (
 	"ai-factory/internal/worktree"
 )
 
-func Dashboard(out io.Writer, ws []worktree.Tree, base, ref string, includeMerged bool, items, filtered []*workflow.Record) {
+func Dashboard(out io.Writer, ws []worktree.Tree, base, ref string, includeMerged bool, items, filtered []*workflow.Record, activities ...map[*workflow.Record]Activity) {
 	t := tabwriter.NewWriter(out, 0, 4, 3, ' ', 0)
 	defer t.Flush()
 	if len(ws) > 0 {
@@ -41,7 +41,14 @@ func Dashboard(out io.Writer, ws []worktree.Tree, base, ref string, includeMerge
 		if d.Ready {
 			note = "ready"
 		}
-		fmt.Fprintf(t, "%s\t%s\t%s\t%s\t%s\t%s\n", d.ID, d.Status, progress, d.Branch, d.Name, note)
+		label := string(d.Status)
+		if len(activities) > 0 {
+			if a, ok := activities[0][d]; ok {
+				label = a.Phase
+				note = safe(a.clocks() + " " + a.info() + " " + note)
+			}
+		}
+		fmt.Fprintf(t, "%s\t%s\t%s\t%s\t%s\t%s\n", d.ID, label, progress, d.Branch, d.Name, note)
 	}
 }
 
@@ -67,6 +74,10 @@ func taskProgress(items []*workflow.Record) map[string]counts {
 }
 
 type Snapshot struct {
+	Activity          map[*workflow.Record]Activity
+	Branches          []worktree.Branch
+	Pending           int
+	FetchWarning      string
 	ReviewMaxRounds   int
 	IntegrationActive map[*workflow.Record]bool
 	LegacyTimes       map[*workflow.Record]time.Time

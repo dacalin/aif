@@ -33,3 +33,5 @@ Uses the Go build cache. Review evidence belongs to work records. Honor timeouts
 Four required global before_close skills review integration tests, unit tests, plan compliance and documentation consistency. Custom independent rules join the same report when selected. Ordinary skills default to implementer. Only skills accept reviewer and independent skills must specify before_close alone.
 
 Selection deduplicates global and component bindings. The CLI orders the defaults first, then selected custom skills. See [review assignment](../../adr/ADR-assign-independent-checks-by-rule-and-require-documentation-review-laz.md) and [ADR history](../../adr/ADR-preserve-approved-adr-history-through-explicit-supersession-9nq.md).
+
+Workflow check batches expose concurrent start and result callbacks to the CLI. Preview runs emit none. Rule times include skill evidence checks. The CLI records separate batch wall time and tracks explicit agent review activity independently.

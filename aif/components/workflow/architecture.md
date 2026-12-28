@@ -34,3 +34,5 @@ Markdown is authoritative. Check previous hashes and recover interrupted edits f
 The review policy validates the ordered results, severity and affected tasks. Append-only Markdown review records accompany the parent through archival and reopening. The default budget is seven recorded rounds.
 
 A review policy supplies ordered results and advisory flags. The domain validates the entire report and only required checks affect its outcome. ADR replacement validates approval digests, reciprocal links and cycles while retaining original decision bodies and historical plans. See [review assignment](../../adr/ADR-assign-independent-checks-by-rule-and-require-documentation-review-laz.md) and [ADR history](../../adr/ADR-preserve-approved-adr-history-through-explicit-supersession-9nq.md).
+
+Task Unit Testing remains eligible for finish only with current evidence. Display activity, observation expiry and elapsed time are external to this domain. No timing record can change any transition.

@@ -70,7 +70,7 @@ func (t tables) drawParents(width, height int, updated time.Time, line func(stri
 		line(sectionTitle("Features & issues", t.parents, n, width, updated), active)
 	}
 	if headings {
-		line((row{id: "ID", status: "STATUS", progress: "TASKS", branch: "BRANCH", name: "ACTIVITY / NAME"}).line(width), active)
+		line((row{id: "ID", status: "STATUS", progress: "TASKS", branch: "BRANCH", name: "ELAPSED / TOTAL  ACTIVITY / NAME"}).line(width), active)
 	}
 	for _, r := range t.parents[:n] {
 		line(r.parentLine(width), r.level)
@@ -81,9 +81,9 @@ func (r row) parentLine(width int) string {
 	if width >= 72 {
 		return r.line(width)
 	}
-	detail := r.status + " " + r.note
+	detail := r.status + " " + r.timers + " " + r.note
 	if r.status == string(workflow.IntegrationTests) && r.note != "" {
-		detail = r.note
+		detail = r.timers + " " + r.note
 	}
 	return strings.TrimSpace(shortID(r.id, max(6, width/4)) + " " + r.progress + " " + detail + " " + r.name)
 }

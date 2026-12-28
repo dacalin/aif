@@ -30,3 +30,7 @@ Resolve material questions with the user before submitting a feature or issue pl
 The host delegates a single independent reviewer per round before closing work. See the [review workflow](../docs/guide.md#independent-review-004).
 
 Use the ordered list returned by `aif review PARENT --prepare`. The [reviewer contract](../docs/reviewer-assignment.md) covers four required checks including documentation consistency, component-specific rules and ADR supersession. Use [aif-audit-docs](../skills/aif-audit-docs/SKILL.md) for a read-only project-wide audit.
+
+See [branches and worktrees](../docs/guide.md#worktrees-and-dashboard) for pending Git merges across all local branches, including branches without checkouts. Workflow completion alone does not establish integration.
+
+Use `aif status` for current activity and elapsed time and `aif stats [ID]` for local timing history. Workflow commands report tests and checks automatically. Agents declare external phases with `aif activity ID reviewing --detail "Domain consistency"` and end them with `aif activity ID end`. Activity never supplies test or review evidence.

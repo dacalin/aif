@@ -7,6 +7,7 @@ import (
 )
 
 type Tree struct {
+	Unmerged                  bool `json:"-"`
 	Path, Branch, Head, State string
 	Dirty                     bool
 }

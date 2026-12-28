@@ -17,6 +17,8 @@ Reproduce the defect and record evidence in `investigation.md`.
 
 ## Step 3. Discuss unresolved questions
 
+With activity support, use `aif activity ID planning` when resuming active planning. End with `aif activity ID end` before pausing unless the workflow has already recorded a waiting state. Timing is optional.
+
 - On 0.0.3 and later, check `aif decision list ID --pending` before asking. Reuse existing questions.
 - For each material uncertainty about requirements, scope, risks or trade-offs, run `aif decision add ID "Question?"`. Document context, alternatives and a recommendation in the generated file.
 - Present the questions and options to the user. **Wait for the user's answers.** Never invent an answer or substitute the recommendation.

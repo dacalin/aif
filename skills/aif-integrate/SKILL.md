@@ -21,6 +21,9 @@ Read the parent's acceptance criteria or reproduction steps. Write or extend tes
 
 ## Step 4. Review architecture and update documentation
 
+When supported, use `aif activity PARENT documenting` during reconciliation. End with `aif activity PARENT end` before a pause.
+
+
 - After all tasks and integration pass, compare the implementation to the agreed scope and architecture impact. Start from the code. Trace affected dependencies, register missing components and reconcile whole guides, including untouched sections. Remove outdated claims and update summaries and examples.
 - Check `aif context`, `aif context PARENT --full` and each affected `aif context --component NAME --full`. Check replacement links. On 0.0.7 and later use `aif adr supersede OLD --by NEW` only for an explicitly agreed replacement with current human approvals. Preserve historical records.
 - Run the mandatory documentation review only as part of the parent review round. Use [aif-audit-docs](../aif-audit-docs/SKILL.md) for a separate repository-wide audit.
@@ -31,6 +34,8 @@ Read the parent's acceptance criteria or reproduction steps. Write or extend tes
 - Complete the documentation impact checklist and explain unchanged items.
 
 ## Step 5. Delegate one independent review
+
+The coordinator alone runs `aif activity PARENT reviewing --detail "Independent review"` when actually delegating, if supported. Submission replaces this declaration. End it explicitly on cancellation. Keep the reviewer read-only. Missing timing support never blocks review.
 
 - For projects before 0.0.4, continue with their configured checks. On 0.0.4 and later finish the checklist before preparing review. If files changed since integration, rerun integration. Resume existing Changes Requested at Step 6. Reuse an already accepted current report.
 - Run `aif review PARENT --prepare`. Check the round and limit. Pass the JSON unchanged, the checkout path, the baseline revision, work ID and actual test outputs to **one fresh read-only subagent**, without implementation discussion. Use Codex's subagent facility or Claude Code's Agent tool. Tell it to follow [aif-reviewer](../aif-reviewer/SKILL.md) and return only its JSON. Wait for it. Never review your own work or split the prepared rules among agents. Include every selected independent rule once.

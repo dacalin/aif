@@ -75,3 +75,20 @@ func TestTimeoutAndPreview(t *testing.T) {
 		}
 	}
 }
+
+func TestObserveSkipsPreview(t *testing.T) {
+	var starts, ends atomic.Int32
+	engine := Engine{Parallelism: 2, Observe: func(name string, r *Result) {
+		if r == nil {
+			starts.Add(1)
+		} else if r.Status == Fail && name == r.Name {
+			ends.Add(1)
+		}
+	}}
+	checks := []Check{{Name: "one"}, {Name: "two"}}
+	engine.Run(context.Background(), checks, Input{}, true)
+	engine.Run(context.Background(), checks, Input{}, false)
+	if starts.Load() != 2 || ends.Load() != 2 {
+		t.Fatal(starts.Load(), ends.Load())
+	}
+}

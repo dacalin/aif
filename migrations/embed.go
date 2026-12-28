@@ -9,7 +9,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-const Current = "0.0.7"
+const Current = "0.0.8"
 
 //go:embed v*/MIGRATION.md
 var files embed.FS

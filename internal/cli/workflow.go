@@ -74,6 +74,7 @@ func (app *App) newItem(kind, name string) {
 	} else {
 		save(d)
 	}
+	_ = timing(d.ID, "Planning", "agent", "", "", true)
 	app.show(d)
 }
 
@@ -231,6 +232,9 @@ func (app *App) addChild(cmd, id, arg, name string) {
 		app.attachChild(d, p)
 	}
 	save(d, p)
+	if cmd == "decision" && p.Status == workflow.WaitingDecision {
+		parentState(p)
+	}
 	app.show(d)
 }
 
@@ -304,6 +308,9 @@ func (app *App) approve(d *Doc) {
 	}
 	check(app.docs.ValidateSupersession())
 	save(d)
+	if d.Kind.Parent() {
+		parentState(d)
+	}
 	app.show(d)
 }
 
@@ -325,7 +332,7 @@ func (app *App) runTests(arg string, d, p *Doc) {
 	} else {
 		fail("start a task for unit tests or finish all tasks for integration")
 	}
-	err := app.suite(arg, d)
+	err := app.timedSuite(arg, d)
 	stamp := ""
 	if err == nil {
 		stamp = snapshot()
@@ -337,8 +344,10 @@ func (app *App) runTests(arg string, d, p *Doc) {
 			p.AwaitReview(time.Now(), app.cfg.ReviewMaxRounds, app.reviewPolicy(p.ID).Names...)
 		}
 		save(p)
+		parentState(p)
 	} else {
 		save(d, p)
+		parentState(p)
 	}
 	check(err)
 	app.show(d)
@@ -361,6 +370,7 @@ func (app *App) closeItem(d, p *Doc) {
 	changes, err := app.docs.Close(p, snapshot())
 	check(err)
 	check(documents.Save("done", changes...))
+	state(p.ID, "Done")
 	app.show(p)
 }
 
@@ -396,6 +406,7 @@ func (app *App) transition(cmd, arg string, d, p *Doc) {
 		changed, err := app.docs.Reopen(p, d, app.opt["reason"])
 		check(err)
 		check(documents.Save(moveTo, changed...))
+		onReopen(changed)
 		app.show(p)
 		return
 	default:
@@ -403,6 +414,10 @@ func (app *App) transition(cmd, arg string, d, p *Doc) {
 	}
 	p.Status = app.docs.Phase(p.ID)
 	save(d, p)
+	afterTransition(cmd, d, p)
+	if cmd == "start" && app.opt["worktree"] == "" {
+		resumeClock("", p.ID)
+	}
 	app.show(d)
 }
 

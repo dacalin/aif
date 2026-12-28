@@ -48,6 +48,7 @@ type Runner interface {
 }
 
 type Engine struct {
+	Observe     func(string, *Result)
 	Runners     map[config.RuleType]Runner
 	Parallelism int
 }
@@ -73,7 +74,7 @@ func (e Engine) Run(ctx context.Context, checks []Check, input Input, preview bo
 			go func() {
 				defer wg.Done()
 				for i := range jobs {
-					results[i] = run(ctx, e.Runners[kind], checks[i], input.Event, payload, preview)
+					results[i] = e.execute(ctx, checks[i], input.Event, payload, preview)
 				}
 			}()
 		}
@@ -116,4 +117,16 @@ func run(ctx context.Context, runner Runner, c Check, event config.Event, payloa
 	}
 	result.DurationMS = time.Since(start).Milliseconds()
 	return result
+}
+
+// Observe receives concurrent starts (nil) and completed results, never previews.
+func (e Engine) execute(ctx context.Context, c Check, event config.Event, payload []byte, preview bool) Result {
+	if !preview && e.Observe != nil {
+		e.Observe(c.Name, nil)
+	}
+	r := run(ctx, e.Runners[c.Type], c, event, payload, preview)
+	if !preview && e.Observe != nil {
+		e.Observe(c.Name, &r)
+	}
+	return r
 }

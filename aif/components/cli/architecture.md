@@ -35,3 +35,11 @@ Uses a checkout lock for workflow writers, the skills manifest for safe updates 
 The review command emits a preparation token and accepts a single JSON report through stdin or a file. The host supplies the delegated reviewer and returns its findings to the implementing agent.
 
 The CLI exposes effective skill assignments in context and check listings. It fingerprints guidance and ADRs separately from integration so stale reviews cannot close work. The adr supersede command writes reciprocal links atomically through the recoverable document store. See [review assignment](../../adr/ADR-assign-independent-checks-by-rule-and-require-documentation-review-laz.md) and [ADR history](../../adr/ADR-preserve-approved-adr-history-through-explicit-supersession-9nq.md).
+
+## Branch reporting
+
+Status and branches read local refs, worktrees, committed AIF progress and git.base. They expose integration state independently of task records. The Git adapter runs rev-list and merge-tree and can fetch a single remote-tracking base for interactive status --fetch. The CLI polls one asynchronous fetch with a 30-second timeout, reports failures and keeps local results. No merge or cleanup commands run. See [dashboard filters](../../../docs/guide.md#worktrees-and-dashboard).
+
+## Activity and stats
+
+The coordinator writes bounded activity labels and workflow timings through the worktree clock under the Git common directory. Checkout locks and serialized progress callbacks protect atomic replacements. Stats reads histories across this clone, including removed checkouts. Status reads the relevant checkout and adds activities alongside unchanged item JSON. Local data stays outside Git snapshots. See [commands, storage and expiry](../../../docs/guide.md#activity-and-timing-history).
